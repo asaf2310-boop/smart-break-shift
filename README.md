@@ -111,7 +111,7 @@ npm run build:apk
 
 יש להריץ לפי הסדר ב-SQL Editor, **לפני** פריסת הקוד החדש לפרודקשן.
 
-> סטטוס (דצמבר 2026): phase23, phase25, phase26 הורצו על פרודקשן. phase27 כבר תואם את המצב הקיים. phase24 ממתין.
+> סטטוס (דצמבר 2026): phase23, phase24, phase25, phase26 הורצו על פרודקשן. phase27 כבר תואם את המצב הקיים.
 > משתני Vercel שהוגדרו בפרויקט `smart-break-shift-2phm`: `PASSWORD_RESET_CODE_SECRET`, `WEBRTC_JOIN_SECRET`, `SIP_TOKEN_SECRET`, `EMAIL_ALLOW_RAW_HTML=false`.
 
 1. `supabase/security_phase23_password_reset_codes.sql` — טבלת קודי איפוס סיסמה (חובה: בלעדיה "שכחתי סיסמה" לא זמין).
