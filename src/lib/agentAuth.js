@@ -9,11 +9,12 @@ import {
   verifyDemoUserPassword,
 } from "@/lib/appUsersStore";
 import { getAgentNamesList } from "@/constants/scheduling";
-import { normalizeAgentPhone } from "@/lib/agentPhone";
-import { requestAgentPasswordResetSms } from "@/lib/agentPasswordReset";
+import {
+  confirmAgentPasswordResetCode,
+  requestAgentPasswordResetCode,
+} from "@/lib/agentPasswordReset";
 import {
   apiCompleteAgentPasswordSetup,
-  apiRequestFirstLogin,
   apiSyncAgentAuth,
   clearBearerTokenCache,
   primeBearerToken,
@@ -39,7 +40,10 @@ export const AGENT_AUTH_TIMEOUT_MSG =
 const AGENT_PROFILE_COLUMNS =
   "id,email,display_name,auth_user_id,active,blocked,needs_password_setup,deleted_at,phone,modules,is_admin,crm_role";
 
-/** Anon SELECT grant (security_phase0a/1) — pre-login queries must not request is_admin/crm_role */
+/**
+ * Legacy anon SELECT grant (security_phase0a/1). Only used as a pre-migration fallback:
+ * security_phase24 drops the anon policy; pre-login code uses the agent_login_hint RPC.
+ */
 const AGENT_ANON_LOGIN_COLUMNS =
   "id,email,display_name,auth_user_id,active,blocked,needs_password_setup,deleted_at,phone,modules";
 
@@ -443,6 +447,55 @@ export function clearAgentSession() {
 /** Dev/demo: clear persisted agent login so the login screen shows again. */
 export const clearLogout = clearAgentSession;
 
+/** Escape LIKE/ILIKE wildcards so user input is matched literally. */
+function escapeLikePattern(value) {
+  return String(value || "").replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+/**
+ * Pre-login hint: does this email belong to an active agent who still has to set a
+ * password (→ suggest «כניסה ראשונה»)? Returns false for unknown emails, so it reveals
+ * nothing else (no phone/email/flags of other agents).
+ *
+ * Uses the SECURITY DEFINER RPC from security_phase24. Before that migration is applied
+ * the RPC does not exist and we fall back to the legacy anon table read.
+ */
+async function fetchAgentNeedsFirstLoginHint(email) {
+  const normalized = String(email || "").trim().toLowerCase();
+  if (!normalized || !supabase) return false;
+
+  try {
+    const { data, error } = await withAuthTimeout(
+      supabase.rpc("agent_login_hint", { p_email: normalized })
+    );
+    if (!error) {
+      const value = Array.isArray(data) ? data[0] : data;
+      if (value && typeof value === "object") {
+        return value.needs_first_login === true;
+      }
+      return value === true;
+    }
+    if (!isMissingRpcError(error)) {
+      console.warn("[agentAuth] agent_login_hint failed", error);
+      return false;
+    }
+  } catch (err) {
+    console.warn("[agentAuth] agent_login_hint failed", err);
+    return false;
+  }
+
+  // Pre-migration fallback (anon_read_active_agents_login still present).
+  const legacy = await resolveSupabaseAgentByEmail(normalized);
+  return Boolean(legacy && canAgentAuthenticate(legacy) && legacy.needsPasswordSetup);
+}
+
+function isMissingRpcError(error) {
+  const code = String(error?.code || "");
+  if (code === "PGRST202" || code === "42883") return true;
+  const msg = String(error?.message || "").toLowerCase();
+  return msg.includes("could not find the function") || msg.includes("agent_login_hint");
+}
+
 async function resolveSupabaseAgentByEmail(email) {
   const normalized = String(email || "").trim().toLowerCase();
   if (!normalized || !supabase) return null;
@@ -453,7 +506,7 @@ async function resolveSupabaseAgentByEmail(email) {
       supabase
         .from("agents")
         .select(columns)
-        .ilike("email", normalized)
+        .ilike("email", escapeLikePattern(normalized))
         .limit(1)
         .maybeSingle()
     );
@@ -541,12 +594,11 @@ export async function agentVerifyTemporaryPassword(email, password) {
     return invalidTempPasswordError();
   }
 
-  const agent = await resolveAgentByEmail(normalizedEmail);
-  if (!canAgentAuthenticate(agent)) {
-    return invalidTempPasswordError();
-  }
-
   if (demoModeEnabled) {
+    const agent = await resolveAgentByEmail(normalizedEmail);
+    if (!canAgentAuthenticate(agent)) {
+      return invalidTempPasswordError();
+    }
     const user = findDemoUserByEmailAny(normalizedEmail);
     if (!verifyDemoUserPassword(user, tempPassword)) {
       return invalidTempPasswordError();
@@ -623,12 +675,13 @@ export async function agentLoginWithPassword(email, password) {
     data = result.data;
     if (result.error) {
       if (isInvalidCredentialsError(result.error)) {
-        const pending = await resolveSupabaseAgentByEmail(normalizedEmail);
-        if (pending?.needsPasswordSetup) {
+        // Pre-login: never read the agents table as anon — minimal RPC hint only.
+        const needsFirstLogin = await fetchAgentNeedsFirstLoginHint(normalizedEmail);
+        if (needsFirstLogin) {
           return {
             ok: false,
             error: "needs_first_login",
-            message: "זו כניסה ראשונה? לחץ «כניסה ראשונה» לקבלת סיסמה זמנית ב-SMS.",
+            message: "זו כניסה ראשונה? לחץ «כניסה ראשונה» לקבלת קוד אימות ב-SMS.",
           };
         }
         return credentialsError();
@@ -726,43 +779,43 @@ export async function agentSetupPassword(email, password) {
   return { ok: true, session };
 }
 
+/**
+ * איפוס סיסמה — שלב 1: שליחת קוד חד-פעמי ב-SMS. הסיסמה הקיימת נשארת בתוקף.
+ * Production: the server resolves the agent (no anon reads, no user enumeration).
+ */
 export async function agentRequestPasswordReset(email) {
-  const agent = await resolveAgentByEmail(email);
-  if (!canAgentAuthenticate(agent)) {
-    return { ok: true, message: "אם האימייל רשום במערכת ויש טלפון — נשלחה סיסמה זמנית ב-SMS." };
+  if (demoModeEnabled) {
+    const agent = await resolveAgentByEmail(email);
+    return requestAgentPasswordResetCode({ email, agent, purpose: "reset" });
   }
-
-  const phone = normalizeAgentPhone(agent.phone);
-  if (!phone && !demoModeEnabled) {
-    return {
-      ok: false,
-      message: "לא הוגדר טלפון לנציג. פנה/י למנהל לעדכון מספר בניהול נציגים.",
-    };
-  }
-
-  return requestAgentPasswordResetSms(agent);
+  return requestAgentPasswordResetCode({ email, purpose: "reset" });
 }
 
-/** כניסה ראשונה — נציג מגדיר סיסמה בעצמו (SMS זמני, בלי שהמנהל הגדיר סיסמה). */
+/** כניסה ראשונה — אותו תהליך קוד SMS; הנציג בוחר סיסמה אישית בשלב 2. */
 export async function agentRequestFirstLogin(email) {
   if (demoModeEnabled) {
     const agent = await resolveAgentByEmail(email);
-    if (!canAgentAuthenticate(agent)) {
-      return {
-        ok: true,
-        message: "אם האימייל רשום במערכת — נשלחה סיסמה זמנית (דמו).",
-      };
-    }
-    if (!agent.needsPasswordSetup && agent.authUserId) {
-      return {
-        ok: false,
-        message: "החשבון כבר הופעל. התחבר/י עם הסיסמה שלך.",
-      };
-    }
-    return requestAgentPasswordResetSms(agent);
+    return requestAgentPasswordResetCode({ email, agent, purpose: "first_login" });
   }
+  return requestAgentPasswordResetCode({ email, purpose: "first_login" });
+}
 
-  return apiRequestFirstLogin(email);
+/**
+ * איפוס סיסמה — שלב 2: אימות הקוד, הגדרת הסיסמה החדשה, ואז כניסה רגילה.
+ */
+export async function agentConfirmPasswordReset(email, code, newPassword) {
+  const confirmed = await confirmAgentPasswordResetCode({ email, code, newPassword });
+  if (!confirmed.ok) return confirmed;
+
+  const login = await agentLoginWithPassword(email, newPassword);
+  if (!login.ok) {
+    return {
+      ok: false,
+      passwordUpdated: true,
+      message: "הסיסמה עודכנה. התחבר/י עם הסיסמה החדשה.",
+    };
+  }
+  return login;
 }
 
 export async function agentLogout() {

@@ -182,7 +182,8 @@ function downloadAuditJson(data) {
 
   anchor.click();
 
-  URL.revokeObjectURL(url);
+  // Defer revoke — revoking synchronously after click() can cancel the download in some browsers.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 
 }
 

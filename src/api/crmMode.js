@@ -1,3 +1,4 @@
+import { isProductModuleEnabled } from "@/constants/productModules";
 import { demoModeEnabled } from "./demoMode";
 
 /**
@@ -5,4 +6,5 @@ import { demoModeEnabled } from "./demoMode";
  * כיבוי מפורש: VITE_CRM_ENABLED=false
  */
 export const crmEnabled =
-  demoModeEnabled || import.meta.env.VITE_CRM_ENABLED !== "false";
+  isProductModuleEnabled("crm") &&
+  (demoModeEnabled || import.meta.env.VITE_CRM_ENABLED !== "false");

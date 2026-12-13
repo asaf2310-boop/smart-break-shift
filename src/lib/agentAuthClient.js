@@ -151,18 +151,42 @@ export async function apiAdminSetAgentPassword(agentId, password, { forceSetup =
   );
 }
 
+/** Password reset/first-login send an SMS server-side — allow more than the default timeout. */
+const PASSWORD_RESET_API_TIMEOUT_MS = 15000;
+
+/** Step 1: server SMSes a one-time code. The current password stays valid. */
 export async function apiRequestAgentPasswordReset(email) {
-  return postAgentAuth({
-    action: "request_password_reset",
-    email,
-  });
+  return postAgentAuth(
+    {
+      action: "request_password_reset",
+      email,
+    },
+    { timeoutMs: PASSWORD_RESET_API_TIMEOUT_MS }
+  );
 }
 
+/** First login uses the same one-time SMS code flow as password reset. */
 export async function apiRequestFirstLogin(email) {
-  return postAgentAuth({
-    action: "request_first_login",
-    email,
-  });
+  return postAgentAuth(
+    {
+      action: "request_first_login",
+      email,
+    },
+    { timeoutMs: PASSWORD_RESET_API_TIMEOUT_MS }
+  );
+}
+
+/** Step 2: verify the SMS code and set the agent-chosen password. */
+export async function apiConfirmAgentPasswordReset({ email, code, newPassword }) {
+  return postAgentAuth(
+    {
+      action: "confirm_password_reset",
+      email,
+      code,
+      newPassword,
+    },
+    { timeoutMs: PASSWORD_RESET_API_TIMEOUT_MS }
+  );
 }
 
 export async function apiProvisionAgentAuth(agentId) {

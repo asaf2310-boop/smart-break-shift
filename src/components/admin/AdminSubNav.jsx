@@ -2,19 +2,20 @@ import React from "react";
 import { Link, useLocation } from "react-router-dom";
 import { customerChatEnabled, crmEnabled } from "@/api/demoClient";
 import { useCrmRole } from "@/hooks/useCrmRole";
+import { isProductModuleEnabled } from "@/constants/productModules";
 
 function buildAdminNavLinks({ includeCrmAdmin = false } = {}) {
   const links = [
     { path: "/admin", label: "דשבורד", match: "exact" },
     { path: "/admin/shifts", label: "משמרות" },
     { path: "/admin/users", label: "נציגים" },
-    { path: "/admin/training", label: "הדרכה" },
-    { path: "/admin/recordings", label: "הקלטות", matchPrefix: "/admin/recordings" },
-    { path: "/admin/metrics", label: "מדדים", matchPrefix: "/admin/metrics" },
+    { path: "/admin/training", label: "הדרכה", module: "training" },
+    { path: "/admin/recordings", label: "הקלטות", matchPrefix: "/admin/recordings", module: "remote_support" },
+    { path: "/admin/metrics", label: "מדדים", matchPrefix: "/admin/metrics", module: "metrics" },
     { path: "/admin/security-audit", label: "יומן ביקורת" },
-    { path: "/admin/sms-stats", label: "סטטיסטיקת SMS" },
-    { path: "/admin/review-sms", label: "דירוג גוגל" },
-    { path: "/admin/knowledge", label: "ניהול ידע", matchPrefix: "/admin/knowledge" },
+    { path: "/admin/sms-stats", label: "סטטיסטיקת SMS", module: "google_review" },
+    { path: "/admin/review-sms", label: "דירוג גוגל", module: "google_review" },
+    { path: "/admin/knowledge", label: "ניהול ידע", matchPrefix: "/admin/knowledge", module: "knowledge_guide" },
   ];
 
   if (includeCrmAdmin && crmEnabled) {
@@ -29,7 +30,7 @@ function buildAdminNavLinks({ includeCrmAdmin = false } = {}) {
     links.push({ path: "/admin/customer-chat", label: "בוט צ'אט" });
   }
 
-  return links;
+  return links.filter((link) => !link.module || isProductModuleEnabled(link.module));
 }
 
 function isLinkActive(pathname, link) {

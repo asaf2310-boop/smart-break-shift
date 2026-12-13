@@ -159,9 +159,13 @@ function modelPath(model) {
   return `models/${name}`;
 }
 
+/** API key is sent in the `x-goog-api-key` header — never in the URL (URLs end up in logs/errors). */
 function geminiUrl(model, action) {
-  const key = getApiKey();
-  return `${GEMINI_BASE}/${modelPath(model)}:${action}?key=${encodeURIComponent(key)}`;
+  return `${GEMINI_BASE}/${modelPath(model)}:${action}`;
+}
+
+export function geminiJsonHeaders() {
+  return { "Content-Type": "application/json", "x-goog-api-key": getApiKey() };
 }
 
 function parseGeminiError(status, bodyText) {
@@ -196,7 +200,7 @@ export async function geminiGenerateText({ system, user, maxTokens = 480, temper
     geminiUrl(model, "generateContent"),
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: geminiJsonHeaders(),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: "user", parts: [{ text: user }] }],
@@ -239,7 +243,7 @@ export async function geminiGenerateMultimodal({ system, userParts, maxTokens = 
     geminiUrl(model, "generateContent"),
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: geminiJsonHeaders(),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: "user", parts: userParts }],
@@ -331,7 +335,7 @@ export async function geminiEmbedTexts(texts) {
       geminiUrl(model, "batchEmbedContents"),
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: geminiJsonHeaders(),
         body: JSON.stringify({
           requests: batch.map((text) => ({
             model: modelPath(model),
@@ -514,7 +518,7 @@ export async function geminiGenerateWebSearchAnswer({
           geminiUrl(searchModel, "generateContent"),
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: geminiJsonHeaders(),
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: systemInstruction }] },
               contents: [{ role: "user", parts: [{ text: query }] }],
@@ -664,7 +668,7 @@ export async function geminiOcrImage(imageDataUrl, meta = {}) {
     geminiUrl(model, "generateContent"),
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: geminiJsonHeaders(),
       body: JSON.stringify({
         systemInstruction: {
           parts: [{

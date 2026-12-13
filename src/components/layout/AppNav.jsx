@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { BarChart3, BookOpen, Bot, CalendarClock, CalendarDays, Contact, GraduationCap, Home, MessageCircle, MessageSquareText, Monitor, ShieldCheck } from "lucide-react";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
+import { isProductModuleEnabled } from "@/constants/productModules";
 import { useAgentModules } from "@/hooks/useAgentModules";
 import { agentHasAnyKnowledgeModule, agentKnowledgeNavTarget } from "@/constants/agentModules";
 import { useTrainingCourseVisible } from "@/hooks/useTrainingCourseVisible";
@@ -20,7 +21,8 @@ export default function AppNav() {
   const { hasModule, isLoggedIn, rawModules } = useAgentModules();
   const { visible: trainingCourseVisible, ready: trainingCourseReady } = useTrainingCourseVisible();
   const { hasCrmAccess } = useCrmRole();
-  const showTab = (moduleId) => !isLoggedIn || hasModule(moduleId);
+  const showTab = (moduleId) =>
+    isProductModuleEnabled(moduleId) && (!isLoggedIn || hasModule(moduleId));
   const showKnowledgeTab =
     knowledgeEnabled &&
     (!isLoggedIn || agentHasAnyKnowledgeModule(rawModules));

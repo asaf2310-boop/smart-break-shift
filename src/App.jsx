@@ -87,6 +87,12 @@ import { applyHypDemoDocumentClasses, hypDemoAppShellClass } from '@/lib/hypPage
 import { Suspense, lazy, useEffect } from 'react';
 import { AgentSessionProvider } from '@/hooks/useAgentSession';
 import { cn } from '@/lib/utils';
+import { isProductModuleEnabled } from '@/constants/productModules';
+
+/** Routes of features that are off in this edition (VITE_ENABLED_MODULES) redirect home. */
+function gate(moduleId, element) {
+  return isProductModuleEnabled(moduleId) ? element : <Navigate to="/" replace />;
+}
 
 function TopAppNav() {
   const { pathname } = useLocation();
@@ -164,37 +170,37 @@ const AuthenticatedApp = () => {
         <Route path="/" element={<Home />} />
         <Route path="/breaks" element={<ModuleGate module="breaks"><BreakScheduler /></ModuleGate>} />
         <Route path="/shifts" element={<ModuleGate module="shifts"><RouteErrorBoundary><ShiftScheduler /></RouteErrorBoundary></ModuleGate>} />
-        <Route path="/training" element={<ModuleGate module="training"><TrainingPage /></ModuleGate>} />
-        <Route path="/metrics" element={<ModuleGate module="metrics"><AgentMetricsPage /></ModuleGate>} />
-        <Route path="/metrics/ranking" element={<ModuleGate module="metrics"><AgentMetricsRankingPage /></ModuleGate>} />
-        <Route path="/chat/guest" element={<CustomerChatGate><CustomerChatGuestPage /></CustomerChatGate>} />
-        <Route path="/chat" element={<ChatRoute />} />
-        <Route path="/customer-chat" element={<ModuleGate module="customer_chat"><CustomerChatGate><AgentCustomerChatPage /></CustomerChatGate></ModuleGate>} />
-        <Route path="/crm" element={<CrmGate require="access" deferHydration><RouteErrorBoundary><CrmDashboard /></RouteErrorBoundary></CrmGate>} />
-        <Route path="/crm/new" element={<CrmGate require="agent"><RouteErrorBoundary><CrmNewReferral /></RouteErrorBoundary></CrmGate>} />
-        <Route path="/crm/lookup" element={<CrmGate require="access"><RouteErrorBoundary><CrmLookupDeepLink /></RouteErrorBoundary></CrmGate>} />
-        <Route path="/crm/:id" element={<CrmGate require="access"><RouteErrorBoundary><CrmCustomerDetail /></RouteErrorBoundary></CrmGate>} />
-        <Route path="/remote-support" element={<ModuleGate module="remote_support"><RemoteSupportPage /></ModuleGate>} />
-        <Route path="/review-sms" element={<ModuleGate module="google_review"><AgentReviewSms /></ModuleGate>} />
+        <Route path="/training" element={gate("training", <ModuleGate module="training"><TrainingPage /></ModuleGate>)} />
+        <Route path="/metrics" element={gate("metrics", <ModuleGate module="metrics"><AgentMetricsPage /></ModuleGate>)} />
+        <Route path="/metrics/ranking" element={gate("metrics", <ModuleGate module="metrics"><AgentMetricsRankingPage /></ModuleGate>)} />
+        <Route path="/chat/guest" element={gate("customer_chat", <CustomerChatGate><CustomerChatGuestPage /></CustomerChatGate>)} />
+        <Route path="/chat" element={gate("internal_chat", <ChatRoute />)} />
+        <Route path="/customer-chat" element={gate("customer_chat", <ModuleGate module="customer_chat"><CustomerChatGate><AgentCustomerChatPage /></CustomerChatGate></ModuleGate>)} />
+        <Route path="/crm" element={gate("crm", <CrmGate require="access" deferHydration><RouteErrorBoundary><CrmDashboard /></RouteErrorBoundary></CrmGate>)} />
+        <Route path="/crm/new" element={gate("crm", <CrmGate require="agent"><RouteErrorBoundary><CrmNewReferral /></RouteErrorBoundary></CrmGate>)} />
+        <Route path="/crm/lookup" element={gate("crm", <CrmGate require="access"><RouteErrorBoundary><CrmLookupDeepLink /></RouteErrorBoundary></CrmGate>)} />
+        <Route path="/crm/:id" element={gate("crm", <CrmGate require="access"><RouteErrorBoundary><CrmCustomerDetail /></RouteErrorBoundary></CrmGate>)} />
+        <Route path="/remote-support" element={gate("remote_support", <ModuleGate module="remote_support"><RemoteSupportPage /></ModuleGate>)} />
+        <Route path="/review-sms" element={gate("google_review", <ModuleGate module="google_review"><AgentReviewSms /></ModuleGate>)} />
         <Route
           path="/remote-support/recordings/play"
-          element={<DemoGate><DemoRecordingPlayPage /></DemoGate>}
+          element={gate("remote_support", <DemoGate><DemoRecordingPlayPage /></DemoGate>)}
         />
-        <Route path="/j/:token" element={<RouteErrorBoundary><GuestJoinRedirectPage /></RouteErrorBoundary>} />
-        <Route path="/guide/manual-charge/video" element={<RouteErrorBoundary><ManualChargeGuestVideoPage /></RouteErrorBoundary>} />
-        <Route path="/guide/manual-charge/pdf" element={<RouteErrorBoundary><ManualChargeGuestPdfPage /></RouteErrorBoundary>} />
-        <Route path="/guide/payment-link/video" element={<RouteErrorBoundary><PaymentLinkGuestVideoPage /></RouteErrorBoundary>} />
-        <Route path="/guide/payment-link/pdf" element={<RouteErrorBoundary><PaymentLinkGuestPdfPage /></RouteErrorBoundary>} />
-        <Route path="/guide/transaction-details/video" element={<RouteErrorBoundary><TransactionDetailsGuestVideoPage /></RouteErrorBoundary>} />
-        <Route path="/guide/transaction-details/pdf" element={<RouteErrorBoundary><TransactionDetailsGuestPdfPage /></RouteErrorBoundary>} />
-        <Route path="/guide/3ds-settings/pdf" element={<RouteErrorBoundary><ThreeDsSettingsGuestPdfPage /></RouteErrorBoundary>} />
-        <Route path="/guide/wordpress-plugin/pdf" element={<RouteErrorBoundary><WordPressPluginGuestPdfPage /></RouteErrorBoundary>} />
-        <Route path="/guide/shva-errors/pdf" element={<RouteErrorBoundary><ShvaErrorsGuestPdfPage /></RouteErrorBoundary>} />
-        <Route path="/guide/phone-system/pdf" element={<RouteErrorBoundary><PhoneSystemGuestPdfPage /></RouteErrorBoundary>} />
-        <Route path="/support/consent/:token" element={<RouteErrorBoundary><RemoteSupportConsentPage /></RouteErrorBoundary>} />
-        <Route path="/support/screen/:sessionId" element={<RouteErrorBoundary><ScreenShareGuestPage /></RouteErrorBoundary>} />
-        <Route path="/ai-agent" element={<ModuleGate module="ai_agent"><AiAgentPage /></ModuleGate>} />
-        <Route path="/knowledge/wealthy-guide" element={<ModuleGate module="knowledge_guide"><KnowledgeGate><WealthyGuideLayout /></KnowledgeGate></ModuleGate>}>
+        <Route path="/j/:token" element={gate("remote_support", <RouteErrorBoundary><GuestJoinRedirectPage /></RouteErrorBoundary>)} />
+        <Route path="/guide/manual-charge/video" element={gate("knowledge_guide", <RouteErrorBoundary><ManualChargeGuestVideoPage /></RouteErrorBoundary>)} />
+        <Route path="/guide/manual-charge/pdf" element={gate("knowledge_guide", <RouteErrorBoundary><ManualChargeGuestPdfPage /></RouteErrorBoundary>)} />
+        <Route path="/guide/payment-link/video" element={gate("knowledge_guide", <RouteErrorBoundary><PaymentLinkGuestVideoPage /></RouteErrorBoundary>)} />
+        <Route path="/guide/payment-link/pdf" element={gate("knowledge_guide", <RouteErrorBoundary><PaymentLinkGuestPdfPage /></RouteErrorBoundary>)} />
+        <Route path="/guide/transaction-details/video" element={gate("knowledge_guide", <RouteErrorBoundary><TransactionDetailsGuestVideoPage /></RouteErrorBoundary>)} />
+        <Route path="/guide/transaction-details/pdf" element={gate("knowledge_guide", <RouteErrorBoundary><TransactionDetailsGuestPdfPage /></RouteErrorBoundary>)} />
+        <Route path="/guide/3ds-settings/pdf" element={gate("knowledge_guide", <RouteErrorBoundary><ThreeDsSettingsGuestPdfPage /></RouteErrorBoundary>)} />
+        <Route path="/guide/wordpress-plugin/pdf" element={gate("knowledge_guide", <RouteErrorBoundary><WordPressPluginGuestPdfPage /></RouteErrorBoundary>)} />
+        <Route path="/guide/shva-errors/pdf" element={gate("knowledge_guide", <RouteErrorBoundary><ShvaErrorsGuestPdfPage /></RouteErrorBoundary>)} />
+        <Route path="/guide/phone-system/pdf" element={gate("knowledge_guide", <RouteErrorBoundary><PhoneSystemGuestPdfPage /></RouteErrorBoundary>)} />
+        <Route path="/support/consent/:token" element={gate("remote_support", <RouteErrorBoundary><RemoteSupportConsentPage /></RouteErrorBoundary>)} />
+        <Route path="/support/screen/:sessionId" element={gate("remote_support", <RouteErrorBoundary><ScreenShareGuestPage /></RouteErrorBoundary>)} />
+        <Route path="/ai-agent" element={gate("ai_agent", <ModuleGate module="ai_agent"><AiAgentPage /></ModuleGate>)} />
+        <Route path="/knowledge/wealthy-guide" element={gate("knowledge_guide", <ModuleGate module="knowledge_guide"><KnowledgeGate><WealthyGuideLayout /></KnowledgeGate></ModuleGate>)}>
           <Route index element={<WealthyGuideHome />} />
           <Route path="manual-charge" element={<ManualChargeGuide />} />
           <Route path="payment-link" element={<PaymentLinkGuide />} />
@@ -205,40 +211,38 @@ const AuthenticatedApp = () => {
           <Route path="phone-system" element={<PhoneSystemGuide />} />
           <Route path="*" element={<WealthyGuideComingSoon />} />
         </Route>
-        <Route path="/knowledge" element={<Navigate to="/knowledge/wealthy-guide" replace />} />
+        <Route path="/knowledge" element={gate("knowledge_guide", <Navigate to="/knowledge/wealthy-guide" replace />)} />
         <Route path="/admin" element={<AdminGate><AdminDashboard /></AdminGate>} />
-        <Route path="/admin/customer-chat" element={<CustomerChatGate><AdminGate><AdminCustomerChat /></AdminGate></CustomerChatGate>} />
+        <Route path="/admin/customer-chat" element={gate("customer_chat", <CustomerChatGate><AdminGate><AdminCustomerChat /></AdminGate></CustomerChatGate>)} />
         <Route path="/admin/shifts" element={<AdminGate><AdminShifts /></AdminGate>} />
         <Route path="/admin/users" element={<AdminGate><AdminUsers /></AdminGate>} />
-        <Route path="/admin/training" element={<AdminGate><AdminTraining /></AdminGate>} />
-        <Route path="/admin/recordings" element={<AdminGate><AdminRecordings /></AdminGate>} />
-        <Route path="/admin/metrics" element={<AdminGate><AdminMetrics /></AdminGate>} />
-        <Route path="/admin/crm" element={<CrmGate require="admin"><RouteErrorBoundary><AdminCrmDashboard /></RouteErrorBoundary></CrmGate>} />
-        <Route path="/admin/crm/departments" element={<CrmGate require="admin"><AdminCrmDepartments /></CrmGate>} />
-        <Route path="/admin/crm/routing" element={<CrmGate require="admin"><AdminCrmRouting /></CrmGate>} />
+        <Route path="/admin/training" element={gate("training", <AdminGate><AdminTraining /></AdminGate>)} />
+        <Route path="/admin/recordings" element={gate("remote_support", <AdminGate><AdminRecordings /></AdminGate>)} />
+        <Route path="/admin/metrics" element={gate("metrics", <AdminGate><AdminMetrics /></AdminGate>)} />
+        <Route path="/admin/crm" element={gate("crm", <CrmGate require="admin"><RouteErrorBoundary><AdminCrmDashboard /></RouteErrorBoundary></CrmGate>)} />
+        <Route path="/admin/crm/departments" element={gate("crm", <CrmGate require="admin"><AdminCrmDepartments /></CrmGate>)} />
+        <Route path="/admin/crm/routing" element={gate("crm", <CrmGate require="admin"><AdminCrmRouting /></CrmGate>)} />
         <Route path="/admin/security-audit" element={<AdminGate><AdminSecurityAudit /></AdminGate>} />
-        <Route path="/admin/sms-stats" element={<AdminGate><AdminSmsStats /></AdminGate>} />
-        <Route path="/admin/review-sms" element={<AdminGate><AdminReviewSms /></AdminGate>} />
-        <Route path="/admin/knowledge" element={<AdminGate><AdminKnowledge /></AdminGate>}>
+        <Route path="/admin/sms-stats" element={gate("google_review", <AdminGate><AdminSmsStats /></AdminGate>)} />
+        <Route path="/admin/review-sms" element={gate("google_review", <AdminGate><AdminReviewSms /></AdminGate>)} />
+        <Route path="/admin/knowledge" element={gate("knowledge_guide", <AdminGate><AdminKnowledge /></AdminGate>)}>
           <Route index element={<Navigate to="payment-guide" replace />} />
           <Route path="payment-guide" element={<AdminKnowledgePaymentGuide />} />
           <Route path="ai-agent" element={<AdminKnowledgeAiAgent />} />
         </Route>
         <Route
           path="/admin/recordings/play"
-          element={
-            <AdminGate>
+          element={gate("remote_support", <AdminGate>
               <DemoRecordingPlayPage backTo="/admin/recordings" />
-            </AdminGate>
-          }
+            </AdminGate>)}
         />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="*" element={<PageNotFound />} />
         </Routes>
         </Suspense>
       </AppMain>
-      <FloatingChatWidget />
-      <SoftphoneWidget />
+      {isProductModuleEnabled('internal_chat') && <FloatingChatWidget />}
+      {isProductModuleEnabled('telephony') && <SoftphoneWidget />}
       <AdminLocalhostLinksFloating />
     </div>
   );

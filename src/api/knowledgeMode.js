@@ -1,3 +1,4 @@
+import { isProductModuleEnabled } from "@/constants/productModules";
 import { demoModeEnabled } from "./demoMode";
 
 /**
@@ -5,4 +6,5 @@ import { demoModeEnabled } from "./demoMode";
  * דורש OPENAI_API_KEY ב-Vercel לתשובות GPT (אחרת חיפוש מילות מפתח מקומי)
  */
 export const knowledgeEnabled =
-  demoModeEnabled || import.meta.env.VITE_KNOWLEDGE_ENABLED === "true";
+  (isProductModuleEnabled("knowledge_guide") || isProductModuleEnabled("ai_agent")) &&
+  (demoModeEnabled || import.meta.env.VITE_KNOWLEDGE_ENABLED === "true");

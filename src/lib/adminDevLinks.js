@@ -1,5 +1,6 @@
 import { customerChatEnabled, crmEnabled, demoModeEnabled } from "@/api/demoClient";
 import { isNativeApp } from "@/lib/nativePlatform";
+import { isProductModuleEnabled } from "@/constants/productModules";
 
 const ADMIN_DEV_ROUTES_CORE = [
   { path: "/admin", label: "דשבורד מנהל" },
@@ -25,8 +26,19 @@ const ADMIN_DEV_ROUTES_CUSTOMER_CHAT = [
 ];
 
 /** Admin routes from App.jsx — keep in sync when adding /admin/* pages. */
+const DEV_ROUTE_MODULES = {
+  "/admin/recordings": "remote_support",
+  "/admin/metrics": "metrics",
+  "/admin/sms-stats": "google_review",
+  "/admin/review-sms": "google_review",
+  "/admin/knowledge": "knowledge_guide",
+  "/admin/knowledge/payment-guide": "knowledge_guide",
+  "/admin/knowledge/ai-agent": "ai_agent",
+  "/ai-agent": "ai_agent",
+};
+
 export const ADMIN_DEV_ROUTES = [
-  ...ADMIN_DEV_ROUTES_CORE,
+  ...ADMIN_DEV_ROUTES_CORE.filter((r) => isProductModuleEnabled(DEV_ROUTE_MODULES[r.path] || "breaks")),
   ...(crmEnabled ? ADMIN_DEV_ROUTES_CRM : []),
   ...(customerChatEnabled ? ADMIN_DEV_ROUTES_CUSTOMER_CHAT : []),
 ];

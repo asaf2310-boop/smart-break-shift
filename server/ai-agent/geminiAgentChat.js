@@ -22,9 +22,9 @@ function modelPath(model) {
   return `models/${name}`;
 }
 
+/** API key goes in the `x-goog-api-key` header — never in the URL (URLs end up in logs/errors). */
 function geminiUrl(model) {
-  const key = getApiKey();
-  return `${GEMINI_BASE}/${modelPath(model)}:generateContent?key=${encodeURIComponent(key)}`;
+  return `${GEMINI_BASE}/${modelPath(model)}:generateContent`;
 }
 
 export function getAgentGeminiModelCandidates() {
@@ -56,7 +56,7 @@ async function callGeminiAgentOnce(model, systemPrompt, contents) {
     geminiUrl(model),
     {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "x-goog-api-key": getApiKey() },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents,

@@ -1,7 +1,7 @@
 /** Admin CRUD for AI Agent document knowledge base. */
 
 import { json, readJsonBody, handleOptions, isSameOrigin } from "../server/knowledge/httpUtils.js";
-import { verifyAdminAgent } from "../server/agent/agentAuthService.js";
+import { verifyBearerAdmin } from "../server/security/adminBearerAuth.js";
 import { isPgVectorConfigured } from "../server/knowledge/supabaseAdmin.js";
 import { isEmbeddingConfigured } from "../server/knowledge/embeddingService.js";
 import {
@@ -58,7 +58,7 @@ export default async function handler(req, res) {
     return json(res, 403, { error: "forbidden" }, req);
   }
 
-  const auth = await verifyAdminAgent(req, {});
+  const auth = await verifyBearerAdmin(req);
   if (!auth) {
     return json(res, 403, { error: "forbidden", message: "נדרשת הרשאת מנהל" }, req);
   }

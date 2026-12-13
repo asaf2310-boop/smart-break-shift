@@ -368,7 +368,8 @@ export function exportWebRtcDebugLogs(filename) {
     filename ||
     `webrtc-debug-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
   anchor.click();
-  URL.revokeObjectURL(url);
+  // Defer revoke — revoking synchronously after click() can cancel the download in some browsers.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
   return logs.length;
 }
 

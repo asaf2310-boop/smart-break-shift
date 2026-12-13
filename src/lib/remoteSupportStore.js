@@ -14,7 +14,7 @@ import {
 import {
   escapeHtml,
   logEmailDelivery,
-  postSendEmail,
+  postSendTemplateEmail,
   rejectDemoRealEmailFallback,
 } from "@/lib/emailApi";
 import {
@@ -495,7 +495,12 @@ export async function sendRustDeskDownloadEmail({
 
   let apiResult;
   try {
-    apiResult = await postSendEmail({ to: toEmail, subject, html, text: body });
+    // Server-side template: the server builds the email (no client HTML, link allowlist).
+    apiResult = await postSendTemplateEmail({
+      to: toEmail,
+      template: "rustdesk_download",
+      data: { customerName, consentUrl: resolvedConsentUrl || undefined },
+    });
   } catch (err) {
     logEmailDelivery("rustdesk-email", "failed", err?.message || err);
     const failedLog = buildRustDeskLogBase({

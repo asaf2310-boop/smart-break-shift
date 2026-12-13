@@ -5,8 +5,13 @@ import { verifyBearerAgent } from "../agent/agentAuthService.js";
 import {
   validateSupportFileType,
   validateSupportFileContent,
+  validateSupportSignedUploadRequest,
   SUPPORT_ZIP_MAX_COMPRESSED_BYTES,
 } from "./supportFileAllowlist.js";
+import {
+  agentCanAccessSupportSession,
+  selectSupportSessionRow,
+} from "../support/supportSessionOwnership.js";
 import {
   assertZipUploadPolicy,
   scanUploadBufferWithAv,
@@ -60,10 +65,6 @@ async function validateSupportUploadBuffer({ typeCheck, buffer, fileName, mimeTy
   return { ok: true, hasBuffer: true, buffer };
 }
 
-function normalizeName(value) {
-  return String(value || "").trim().toLowerCase();
-}
-
 function sessionIdFromPath(storagePath) {
   return String(storagePath || "").split("/")[0] || "";
 }
@@ -79,11 +80,7 @@ async function loadSupportSession(sessionId) {
   const supabase = getSupabaseAdmin();
   if (!supabase || !sessionId) return null;
 
-  const { data, error } = await supabase
-    .from("support_sessions")
-    .select("id, status, agent_name")
-    .eq("id", sessionId)
-    .maybeSingle();
+  const { data, error } = await selectSupportSessionRow(supabase, sessionId, "id, status, agent_name");
 
   if (error) {
     console.warn("[storageUploadService] session load failed", error.message);
@@ -124,12 +121,7 @@ export async function authorizeStorageAccess({
 
   const auth = await verifyBearerAgent(req);
   if (auth?.agent) {
-    const ownsSession =
-      session.agent_name &&
-      auth.agent.displayName &&
-      normalizeName(session.agent_name) === normalizeName(auth.agent.displayName);
-    const isAdmin = auth.agent.isAdmin === true;
-    if (!ownsSession && !isAdmin) {
+    if (!agentCanAccessSupportSession(auth.agent, session)) {
       return { ok: false, error: "forbidden" };
     }
     return { ok: true, session, uploadedBy: "agent", agent: auth.agent };
@@ -253,6 +245,19 @@ export async function handleSupportFileUpload(req, body) {
       if (!uploaded.ok) return uploaded;
       return { ok: true, storagePath, uploadedBy: authz.uploadedBy };
     }
+  }
+
+  // Signed-URL path (non-ZIP, or validated ZIP over the direct limit): the server never sees
+  // the bytes, so enforce declared MIME/extension consistency + size before issuing the URL.
+  // Bucket allowed_mime_types / file_size_limit (security_phase27_storage_limits.sql) enforce
+  // the actual upload.
+  if (!fileBase64) {
+    const signedCheck = validateSupportSignedUploadRequest({
+      extension: typeCheck.extension,
+      mimeType,
+      fileSizeBytes: body.fileSizeBytes ?? body.fileSize ?? null,
+    });
+    if (!signedCheck.ok) return signedCheck;
   }
 
   const signed = await createSignedStorageUploadUrl({

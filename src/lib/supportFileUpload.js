@@ -189,6 +189,7 @@ export async function uploadSupportSessionFile(file, options = {}) {
     mimeType,
     uploadedBy,
     fileBase64,
+    fileSizeBytes: file?.size,
   });
 
   if (!prep.ok) {

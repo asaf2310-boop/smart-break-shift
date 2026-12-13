@@ -1,3 +1,4 @@
+import { isProductModuleEnabled } from "@/constants/productModules";
 import { demoModeEnabled } from "./demoMode";
 
 /**
@@ -5,4 +6,5 @@ import { demoModeEnabled } from "./demoMode";
  * (נתונים ב-localStorage עד חיבור Supabase)
  */
 export const customerChatEnabled =
-  demoModeEnabled || import.meta.env.VITE_CUSTOMER_CHAT_ENABLED === "true";
+  isProductModuleEnabled("customer_chat") &&
+  (demoModeEnabled || import.meta.env.VITE_CUSTOMER_CHAT_ENABLED === "true");

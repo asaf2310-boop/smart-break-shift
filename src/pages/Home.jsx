@@ -8,6 +8,7 @@ import { customerChatEnabled, crmEnabled, demoModeEnabled, knowledgeEnabled } fr
 import { connectAgentAsAvailable } from "@/lib/agentChatPresence";
 import { useAgentSession } from "@/hooks/useAgentSession";
 import { useAgentModules } from "@/hooks/useAgentModules";
+import { useIsAdmin } from "@/hooks/useIsAdmin";
 import { useTrainingCourseVisible } from "@/hooks/useTrainingCourseVisible";
 import { filterItemsByModules } from "@/constants/agentModules";
 import { WEALTHY_GUIDE_BASE } from "@/lib/wealthyGuideConfig";
@@ -128,13 +129,13 @@ const homeCards = demoModeEnabled
   ? [...productionCards, reviewSmsCard, ...demoOnlyCards]
   : liveCardsWithOptionalModules;
 
-const showAdminDemoHint = import.meta.env.DEV || demoModeEnabled;
 
 function HomeContent() {
   const allowOptimisticEnter = useRef(hadRestorableSessionOnLoad());
   const [loginCompleted, setLoginCompleted] = useState(false);
   const { displayName, isLikelyLoggedIn, bootstrapped, refresh } = useAgentSession();
   const { rawModules } = useAgentModules();
+  const isAdmin = useIsAdmin();
   const { visible: trainingCourseVisible, ready: trainingCourseReady } = useTrainingCourseVisible();
   const visibleCards = filterItemsByModules(homeCards, rawModules).filter((card) => {
     if (card.module !== "training") return true;
@@ -173,7 +174,7 @@ function HomeContent() {
       displayName={displayName}
       agentCount={agentCount}
       homeCards={visibleCards}
-      showAdminDemoHint={showAdminDemoHint}
+      showAdminDemoHint={isAdmin}
       onLogout={handleLogout}
       showDemoBadge={demoModeEnabled}
     />

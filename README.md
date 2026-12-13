@@ -95,3 +95,26 @@ npm run build:apk
 - הגדרות build: `.env.apk` (מצב דמו). קונפיגורציה: `capacitor.config.json`, פרויקט נייטיב: `android/`.
 - חתימה: אם קיים `android/keystore.properties` (storeFile, storePassword, keyAlias, keyPassword) — חתימת release; אחרת חתימת debug (מתאים להתקנה ידנית/הדגמה, לא ל-Google Play).
 - בסביבת הדמו שליחת SMS/מייל, סוכן AI ושיחות טלפון הם סימולציה.
+
+### גרסת מוצר מוגבלת (`VITE_ENABLED_MODULES`)
+
+משתנה build שמגביל אילו מודולים קיימים באפליקציה (רשימה מופרדת בפסיקים). כשהוא ריק — כל המודולים זמינים (ההרשאות לכל נציג נקבעות כרגיל). כשהוא מוגדר — מודולים שלא ברשימה מוסתרים מהניווט, מהדשבורד ומהאדמין, והנתיבים שלהם מפנים לדף הבית.
+
+- ערכים: מזהי המודולים מ-`src/constants/agentModules.js` (למשל `breaks`, `shifts`, `crm`, `knowledge_guide`, `ai_agent`, `internal_chat`...) ובנוסף `telephony` (וידג'ט החייגן).
+- ה-APK הנוכחי ללקוח: `VITE_ENABLED_MODULES=breaks,shifts` (ב-`.env.apk`) — הפסקות ומשמרות בלבד. סקריפט ה-build מסיר גם את סרטוני המדריכים מה-APK.
+
+### מפתח החתימה
+
+`android/allincenter-release.jks` + `android/keystore.properties` לא נשמרים ב-git. **שמרו אותם בגיבוי** — עדכון לאפליקציה שכבר מותקנת אצל הלקוח חייב להיחתם באותו מפתח.
+
+## הגירות מסד נתונים (Supabase) — אבטחה
+
+יש להריץ לפי הסדר ב-SQL Editor, **לפני** פריסת הקוד החדש לפרודקשן:
+
+1. `supabase/security_phase23_password_reset_codes.sql` — טבלת קודי איפוס סיסמה (חובה: בלעדיה "שכחתי סיסמה" לא זמין).
+2. `supabase/security_phase25_break_capacity_lock.sql` — מגבלת תפוסה להפסקות עם נעילה (הטריגר חסר כרגע בפרודקשן).
+3. `supabase/security_phase26_support_session_agent_id.sql` — בעלות על סשן תמיכה לפי משתמש מחובר.
+4. `supabase/security_phase27_storage_limits.sql` — מגבלות גודל/סוג בבאקטים.
+5. `supabase/security_phase24_agents_anon_lookup.sql` — **רק אחרי** שהקוד החדש פרוס (הקוד הישן עדיין קורא את טבלת agents כאנונימי).
+
+משתני סביבה חדשים ב-Vercel: `PASSWORD_RESET_CODE_SECRET`, `WEBRTC_JOIN_SECRET`, `TURN_SECRET` (אם יש שרת TURN), `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN` (rate limit), `SIP_TOKEN_SECRET`, `EMAIL_FROM`. אחרי הפריסה: `EMAIL_ALLOW_RAW_HTML=false`.

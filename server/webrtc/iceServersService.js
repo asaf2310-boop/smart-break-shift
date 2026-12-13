@@ -1,3 +1,4 @@
+import { createHmac, randomBytes } from "node:crypto";
 import { json } from "../knowledge/httpUtils.js";
 
 const DEFAULT_STUN_SERVERS = [
@@ -63,6 +64,28 @@ function buildTurnIceServers(turnUrl, username, credential) {
   return servers;
 }
 
+const DEFAULT_TURN_CREDENTIAL_TTL_SEC = 60 * 60;
+
+function getTurnCredentialTtlSec() {
+  const env = parseInt(process.env.TURN_CREDENTIAL_TTL_SEC || "", 10);
+  if (Number.isFinite(env) && env >= 300 && env <= 86400) return env;
+  return DEFAULT_TURN_CREDENTIAL_TTL_SEC;
+}
+
+/**
+ * coturn REST API ("use-auth-secret" / static-auth-secret) time-limited credentials:
+ *   username   = "<unix expiry>:<opaque user tag>"
+ *   credential = base64(HMAC-SHA1(TURN_SECRET, username))
+ * The shared secret never leaves the server; guests only get a credential that expires.
+ */
+export function buildTurnRestCredentials(secret, { ttlSec = getTurnCredentialTtlSec(), userTag } = {}) {
+  const expiry = Math.floor(Date.now() / 1000) + ttlSec;
+  const tag = String(userTag || randomBytes(6).toString("base64url")).replace(/:/g, "");
+  const username = `${expiry}:${tag}`;
+  const credential = createHmac("sha1", String(secret)).update(username).digest("base64");
+  return { username, credential, expiresAt: expiry, ttlSec };
+}
+
 function hasTurnInServers(servers) {
   return servers.some((s) => {
     const u = s.urls;
@@ -104,8 +127,17 @@ export function buildIceServersFromEnv() {
   }
 
   const turnUrl = process.env.TURN_URL?.trim();
-  const turnUsername = process.env.TURN_USERNAME?.trim();
-  const turnCredential = process.env.TURN_CREDENTIAL?.trim();
+  const turnSecret = process.env.TURN_SECRET?.trim();
+  let turnUsername = process.env.TURN_USERNAME?.trim();
+  let turnCredential = process.env.TURN_CREDENTIAL?.trim();
+  let turnCredentialTtlSec = null;
+  // Prefer time-limited REST credentials over static ones when a shared secret is configured.
+  if (turnUrl && turnSecret) {
+    const rest = buildTurnRestCredentials(turnSecret);
+    turnUsername = rest.username;
+    turnCredential = rest.credential;
+    turnCredentialTtlSec = rest.ttlSec;
+  }
   const hasCustomTurn = Boolean(turnUrl && turnUsername && turnCredential);
 
   if (!servers) {
@@ -133,6 +165,7 @@ export function buildIceServersFromEnv() {
     iceServers: servers,
     iceTransportPolicy,
     turnConfigured: turnConfigured || peerJsCloudTurnFallbackEnabled(),
+    ...(turnCredentialTtlSec ? { turnCredentialTtlSec } : {}),
   };
 }
 
@@ -142,6 +175,8 @@ export function buildIceServersFromEnv() {
  */
 export function handleIceServersRequest(res, req) {
   const { iceServers, iceTransportPolicy, turnConfigured } = buildIceServersFromEnv();
+  // Response carries (possibly time-limited) TURN credentials — never cache it.
+  res.setHeader("Cache-Control", "no-store");
   return json(
     res,
     200,

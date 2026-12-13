@@ -7,7 +7,7 @@ import { cleanEnvValue } from "@/api/supabase";
 import {
   escapeHtml,
   logEmailDelivery,
-  postSendEmail,
+  postSendTemplateEmail,
   rejectDemoRealEmailFallback,
 } from "@/lib/emailApi";
 import {
@@ -1122,7 +1122,12 @@ export async function sendScreenShareEmail({
 
   let apiResult;
   try {
-    apiResult = await postSendEmail({ to: toEmail, subject, html, text: body });
+    // Server-side template: the server builds the email (no client HTML, link allowlist).
+    apiResult = await postSendTemplateEmail({
+      to: toEmail,
+      template: "screen_share",
+      data: { customerName, guestUrl: url },
+    });
   } catch (err) {
     logEmailDelivery("screen-share-email", "failed", err?.message || err);
     const failedLog = buildScreenShareLogBase({

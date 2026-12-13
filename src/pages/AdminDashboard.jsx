@@ -30,6 +30,7 @@ import HypPageLayout from "@/components/hyp/HypPageLayout";
 import { hypHeaderIconClass } from "@/lib/hypPage";
 import AdminSubNav from "@/components/admin/AdminSubNav";
 import AdminKnowledgeModuleCard from "@/components/admin/AdminKnowledgeModuleCard";
+import { isProductModuleEnabled } from "@/constants/productModules";
 
 export default function AdminDashboard() {
   const [selectedDate, setSelectedDate] = useState(() => getTodayIsraelDate());
@@ -257,14 +258,18 @@ export default function AdminDashboard() {
         <div className="mb-6">
           <AdminLocalhostLinksPanel />
         </div>
-        <div className="mb-6">
-          <ChatBrandingPanel />
-        </div>
+        {isProductModuleEnabled("internal_chat") && (
+          <div className="mb-6">
+            <ChatBrandingPanel />
+          </div>
+        )}
         <AdminSubNav />
 
-        <div className="mb-6">
-          <AdminKnowledgeModuleCard />
-        </div>
+        {(isProductModuleEnabled("knowledge_guide") || isProductModuleEnabled("ai_agent")) && (
+          <div className="mb-6">
+            <AdminKnowledgeModuleCard />
+          </div>
+        )}
 
         <motion.div initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="mb-8">
           <div className="text-center">

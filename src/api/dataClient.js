@@ -112,12 +112,25 @@ function createEntity(tableName) {
       })) ?? [];
     },
 
-    async update(id, row) {
+    /**
+     * PATCH a single row by id. When RLS (or a missing row) blocks the update,
+     * PostgREST answers 200 with an empty array — treat that as a failure so callers
+     * don't report success. Pass `{ allowNoRows: true }` for "update if exists" flows.
+     */
+    async update(id, row, { allowNoRows = false } = {}) {
       const data = await requestJson(buildUrl(tableName, { id }, { select: "*" }), {
         method: "PATCH",
         headers: { Prefer: "return=representation" },
         body: JSON.stringify(row),
       });
+      if (Array.isArray(data) && data.length === 0) {
+        if (allowNoRows) return null;
+        const err = new Error(
+          "העדכון לא נשמר — הרשומה לא נמצאה או שאין לך הרשאה לעדכן אותה (update_no_rows)",
+        );
+        err.code = "update_no_rows";
+        throw err;
+      }
       return data?.[0] ?? data;
     },
 

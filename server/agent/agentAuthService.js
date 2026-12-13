@@ -311,10 +311,15 @@ export function verifyAdminPin(body) {
  * Primary admin gate: Bearer JWT → agents row → is_admin === true.
  * ADMIN_PIN is an optional second factor when set server-side.
  */
-export async function verifyAdminAgent(req, body = {}) {
+/**
+ * Admin check for bearer-authenticated API calls. ADMIN_PIN is enforced only when a
+ * caller explicitly asks for it (requirePin) — the client never sends a PIN on
+ * regular admin API calls, so enforcing it everywhere locked admins out entirely.
+ */
+export async function verifyAdminAgent(req, body = {}, { requirePin = false } = {}) {
   const auth = await verifyBearerAgent(req);
   if (!auth?.agent?.isAdmin) return null;
-  if (!verifyAdminPin(body)) return null;
+  if (requirePin && !verifyAdminPin(body)) return null;
   return auth;
 }
 

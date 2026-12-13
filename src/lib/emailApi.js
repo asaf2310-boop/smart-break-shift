@@ -154,7 +154,7 @@ export function formatEmailDiagnosticReport(status, buildFlags = {}) {
     }
 
     if (status.rateLimitPerHour) {
-      lines.push(`מגבלת שליחה: ${status.rateLimitPerHour} מיילים לשעה ל-IP`);
+      lines.push(`מגבלת שליחה: ${status.rateLimitPerHour} מיילים לשעה (לכל נציג ולכל IP)`);
     } else if (status.demoDeployment) {
       lines.push("מגבלת שליחה: 100/שעה (דמו) — אחרי Redeploy של API");
     }
@@ -191,14 +191,28 @@ export function formatEmailDiagnosticReport(status, buildFlags = {}) {
   return lines.join("\n");
 }
 
-export async function postSendEmail({ to, subject, html, text }) {
+/**
+ * Server-rendered email (preferred): the server builds subject/HTML/text from a known template.
+ * Templates: "screen_share" ({ customerName, guestUrl }) and
+ * "rustdesk_download" ({ customerName, consentUrl }). Agent name comes from the session JWT.
+ */
+export async function postSendTemplateEmail({ to, template, data }) {
+  return postSendEmail({ to, template, templateData: data });
+}
+
+/**
+ * Legacy callers pass { to, subject, html, text } — the server sanitizes the HTML and only
+ * allows links to the app's own host (+ rustdesk.com). Prefer postSendTemplateEmail.
+ */
+export async function postSendEmail({ to, subject, html, text, template, templateData }) {
   let res;
   try {
     const headers = await getAgentBearerHeaders({ "Content-Type": "application/json" });
+    const payload = template ? { to, template, data: templateData || {} } : { to, subject, html, text };
     res = await fetch("/api/send-email", {
       method: "POST",
       headers,
-      body: JSON.stringify({ to, subject, html, text }),
+      body: JSON.stringify(payload),
     });
   } catch {
     const err = new Error("לא ניתן להתחבר לשרת המייל — בדקו חיבור או השתמשו ב-mailto");

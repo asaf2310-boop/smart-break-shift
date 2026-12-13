@@ -1,7 +1,7 @@
 /** GET /api/ai-agent-status — read-only config overview for admins. */
 
 import { json, handleOptions, isSameOrigin } from "../server/knowledge/httpUtils.js";
-import { verifyAdminAgent } from "../server/agent/agentAuthService.js";
+import { verifyBearerAdmin } from "../server/security/adminBearerAuth.js";
 import { isOpenAiConfigured, getOpenAiChatModel } from "../server/ai/openaiClient.js";
 import { isGeminiConfigured, getGeminiChatModel } from "../server/ai/geminiClient.js";
 import { getAiProvider, isAiConfigured } from "../server/ai/aiProvider.js";
@@ -84,7 +84,7 @@ export default async function handler(req, res) {
     return json(res, 403, { error: "forbidden", message: "CORS: same origin only" }, req);
   }
 
-  const auth = await verifyAdminAgent(req, {});
+  const auth = await verifyBearerAdmin(req);
   if (!auth) {
     return json(res, 401, { error: "unauthorized", message: "נדרשת הרשאת מנהל" }, req);
   }

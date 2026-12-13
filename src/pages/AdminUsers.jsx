@@ -38,6 +38,24 @@ import { demoModeEnabled } from "@/api/demoClient";
 import ChatBrandingPanel from "@/components/admin/ChatBrandingPanel";
 import HypPageLayout from "@/components/hyp/HypPageLayout";
 import { hypHeaderIconClass } from "@/lib/hypPage";
+import { useAgentSession } from "@/hooks/useAgentSession";
+
+const SELF_LOCKOUT_MSG = "לא ניתן לחסום או למחוק את החשבון שלך — כך תינעל/י מחוץ למערכת. בקש/י ממנהל אחר.";
+
+function isEmailExistsError(err) {
+  const msg = String(err?.message || err || "");
+  return (
+    msg === "email_exists" ||
+    msg.includes("email_exists") ||
+    msg.includes("23505") ||
+    /duplicate key/i.test(msg) ||
+    /already (registered|exists)/i.test(msg)
+  );
+}
+
+function isUpdateNoRowsError(err) {
+  return err?.code === "update_no_rows" || String(err?.message || "").includes("update_no_rows");
+}
 
 function formatEmail(email) {
   if (!email || isPlaceholderAgentEmail(email)) {
@@ -58,6 +76,17 @@ export default function AdminUsers() {
   const [passwordForm, setPasswordForm] = useState({ password: "", forceSetup: true });
   const [modulesForm, setModulesForm] = useState([]);
   const [crmRoleForm, setCrmRoleForm] = useState("none");
+  const { session } = useAgentSession();
+
+  /** The logged-in admin's own row — must not be blocked/deleted from here (self-lockout). */
+  const isSelf = (user) => {
+    if (!user || !session) return false;
+    if (session.userId && user.id === session.userId) return true;
+    if (session.authUserId && user.authUserId && user.authUserId === session.authUserId) return true;
+    const sessionEmail = String(session.email || "").trim().toLowerCase();
+    const userEmail = String(user.email || "").trim().toLowerCase();
+    return Boolean(sessionEmail && userEmail && !isPlaceholderAgentEmail(userEmail) && sessionEmail === userEmail);
+  };
 
   const { data: users = [], isLoading, isError, error, refetch } = useQuery({
     queryKey: ["managed-agents"],
@@ -100,7 +129,18 @@ export default function AdminUsers() {
       setDialog(null);
       toast({ title: "עודכן בהצלחה" });
     },
-    onError: () => toast({ title: "שגיאה", description: "לא הצלחנו לעדכן", variant: "destructive" }),
+    onError: (err) =>
+      toast({
+        title: "שגיאה",
+        description: isEmailExistsError(err)
+          ? "האימייל כבר משויך לנציג אחר — בחר/י אימייל אחר"
+          : err?.message === "invalid_fields"
+            ? "יש למלא שם ואימייל תקין"
+            : isUpdateNoRowsError(err)
+              ? "העדכון לא נשמר — אין הרשאה או שהנציג לא נמצא"
+              : "לא הצלחנו לעדכן",
+        variant: "destructive",
+      }),
   });
 
   const passwordMutation = useMutation({
@@ -237,6 +277,25 @@ export default function AdminUsers() {
     else if (dialog.mode === "crmRole") crmRoleMutation.mutate();
   };
 
+  const toggleBlocked = (user) => {
+    const nextBlocked = !user.blocked;
+    if (nextBlocked && isSelf(user)) {
+      toast({ title: "פעולה נחסמה", description: SELF_LOCKOUT_MSG, variant: "destructive" });
+      return;
+    }
+    blockMutation.mutate({ id: user.id, blocked: nextBlocked });
+  };
+
+  const confirmDelete = (user) => {
+    if (isSelf(user)) {
+      toast({ title: "פעולה נחסמה", description: SELF_LOCKOUT_MSG, variant: "destructive" });
+      return;
+    }
+    if (window.confirm(`למחוק את ${user.name}? לא יוכל/תכול להתחבר.`)) {
+      deleteMutation.mutate(user.id);
+    }
+  };
+
   const statusBadge = (user) => {
     if (user.blocked) {
       return <span className="text-xs bg-red-100 text-red-800 px-2 py-0.5 rounded-full">חסום</span>;
@@ -340,12 +399,22 @@ export default function AdminUsers() {
                 </td>
               </tr>
             ) : (
-              users.map((user) => (
+              users.map((user) => {
+                const self = isSelf(user);
+                const blockLocked = self && !user.blocked;
+                return (
                 <tr
                   key={user.id}
                   className={`border-t border-slate-100 ${user.blocked ? "bg-red-50/40" : ""}`}
                 >
-                  <td className="px-4 py-3 font-medium text-slate-800">{user.name}</td>
+                  <td className="px-4 py-3 font-medium text-slate-800">
+                    {user.name}
+                    {self && (
+                      <span className="ms-2 text-[10px] font-semibold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full">
+                        את/ה
+                      </span>
+                    )}
+                  </td>
                   <td className="px-4 py-3">{formatEmail(user.email)}</td>
                   <td className="px-4 py-3">
                     <Input
@@ -399,9 +468,10 @@ export default function AdminUsers() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => blockMutation.mutate({ id: user.id, blocked: !user.blocked })}
-                        className={`p-2 rounded-lg transition-colors ${user.blocked ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" : "hover:bg-red-50 text-red-600"}`}
-                        title={user.blocked ? "ביטול חסימה" : "חסימה"}
+                        onClick={() => toggleBlocked(user)}
+                        aria-disabled={blockLocked}
+                        className={`p-2 rounded-lg transition-colors aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent ${user.blocked ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" : "hover:bg-red-50 text-red-600"}`}
+                        title={blockLocked ? SELF_LOCKOUT_MSG : user.blocked ? "ביטול חסימה" : "חסימה"}
                         aria-label={user.blocked ? "ביטול חסימה" : "חסימה"}
                       >
                         <Ban className="w-4 h-4" />
@@ -416,12 +486,10 @@ export default function AdminUsers() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (window.confirm(`למחוק את ${user.name}? לא יוכל/תכול להתחבר.`)) {
-                            deleteMutation.mutate(user.id);
-                          }
-                        }}
-                        className="p-2 rounded-lg hover:bg-red-50 text-red-600"
+                        onClick={() => confirmDelete(user)}
+                        aria-disabled={self}
+                        className="p-2 rounded-lg hover:bg-red-50 text-red-600 aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent"
+                        title={self ? SELF_LOCKOUT_MSG : "מחיקה"}
                         aria-label="מחיקה"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -429,7 +497,8 @@ export default function AdminUsers() {
                     </div>
                   </td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>

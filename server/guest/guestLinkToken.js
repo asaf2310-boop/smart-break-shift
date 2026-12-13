@@ -2,6 +2,13 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const GUEST_LINK_TOKEN_PREFIX = "g1.";
 export const DEFAULT_GUEST_LINK_TTL_SEC = 24 * 60 * 60;
+/**
+ * Domain-separation label for the HMAC — a token signed for another purpose with the same
+ * secret (e.g. WebRTC join tokens) can never verify as a guest link, and vice versa.
+ * The "g1." prefix is kept because the client recognises signed links by it.
+ */
+const GUEST_LINK_HMAC_CONTEXT = "guest-link:v2";
+const GUEST_LINK_PAYLOAD_VERSION = 2;
 
 export function getGuestLinkTtlSec() {
   const env = parseInt(process.env.GUEST_LINK_TTL_SEC || "", 10);
@@ -18,7 +25,19 @@ export function guestLinkSecretConfigured() {
 }
 
 function canonicalString(payload) {
-  return `${payload.sid}|${payload.sc || ""}|${payload.k}|${payload.exp}|${payload.iat}`;
+  const base = `${payload.sid}|${payload.sc || ""}|${payload.k}|${payload.exp}|${payload.iat}`;
+  if (payload.v === GUEST_LINK_PAYLOAD_VERSION) return `${GUEST_LINK_HMAC_CONTEXT}|${base}`;
+  return base;
+}
+
+/**
+ * Unlabeled v1 links (issued before the context label) stay valid until they expire,
+ * unless GUEST_LINK_ACCEPT_LEGACY_V1=false. Cross-type confusion with v1 is not possible:
+ * WebRTC join tokens are now labeled ("webrtc-join:v2") and use a different field layout.
+ */
+function legacyV1Accepted() {
+  const raw = String(process.env.GUEST_LINK_ACCEPT_LEGACY_V1 ?? "true").trim().toLowerCase();
+  return raw !== "false" && raw !== "0";
 }
 
 function parsePayloadJson(payloadB64) {
@@ -32,6 +51,7 @@ function parsePayloadJson(payloadB64) {
       k: parsed.k === "c" ? "c" : "s",
       exp: Number(parsed.exp),
       iat: Number(parsed.iat),
+      v: Number(parsed.v) === GUEST_LINK_PAYLOAD_VERSION ? GUEST_LINK_PAYLOAD_VERSION : 1,
     };
   } catch {
     return null;
@@ -56,7 +76,14 @@ export function signGuestLinkToken({ sessionId, shortCode, kind, ttlSec = getGue
   const iat = Math.floor(Date.now() / 1000);
   const exp = iat + Math.max(60, Number(ttlSec) || getGuestLinkTtlSec());
   const k = kind === "consent" ? "c" : "s";
-  const payload = { sid, sc: shortCode ? String(shortCode) : "", k, exp, iat };
+  const payload = {
+    v: GUEST_LINK_PAYLOAD_VERSION,
+    sid,
+    sc: shortCode ? String(shortCode) : "",
+    k,
+    exp,
+    iat,
+  };
   const sig = createHmac("sha256", secret).update(canonicalString(payload)).digest("base64url");
   const payloadB64 = Buffer.from(JSON.stringify(payload)).toString("base64url");
   return `${GUEST_LINK_TOKEN_PREFIX}${payloadB64}.${sig}`;
@@ -83,6 +110,9 @@ export function verifyGuestLinkToken(token) {
   const sig = body.slice(dot + 1);
   const payload = parsePayloadJson(payloadB64);
   if (!payload || !sig) {
+    return { ok: false, error: "invalid_token" };
+  }
+  if (payload.v !== GUEST_LINK_PAYLOAD_VERSION && !legacyV1Accepted()) {
     return { ok: false, error: "invalid_token" };
   }
 

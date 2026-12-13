@@ -9,7 +9,8 @@
  * Signing: android/keystore.properties if present, otherwise the debug key.
  */
 import { execSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, rmSync } from "node:fs";
+import { loadEnv } from "vite";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,6 +21,18 @@ const run = (cmd, cwd = root) => {
 };
 
 run("npx vite build --mode apk");
+
+// Limited edition (VITE_ENABLED_MODULES in .env.apk): drop media of features
+// that are switched off so the APK stays small.
+const env = loadEnv("apk", root, "VITE_");
+const enabled = String(env.VITE_ENABLED_MODULES || "").split(",").map((s) => s.trim()).filter(Boolean);
+if (enabled.length && !enabled.includes("knowledge_guide")) {
+  const guideMedia = path.join(root, "dist/training/wealthy-guide");
+  if (existsSync(guideMedia)) {
+    rmSync(guideMedia, { recursive: true, force: true });
+    console.log("Removed payment-guide media (knowledge_guide disabled in this edition)");
+  }
+}
 run("npx cap sync android");
 
 const gradlew = process.platform === "win32" ? "gradlew.bat" : "./gradlew";

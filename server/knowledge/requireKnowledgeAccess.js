@@ -1,5 +1,6 @@
 import { json } from "./httpUtils.js";
-import { verifyAdminAgent, verifyKnowledgeAccess } from "../agent/agentAuthService.js";
+import { verifyKnowledgeAccess } from "../agent/agentAuthService.js";
+import { verifyBearerAdmin } from "../security/adminBearerAuth.js";
 
 /** Bearer JWT + knowledge module or is_admin. isSameOrigin must be checked separately. */
 export async function requireKnowledgeAccess(req, res) {
@@ -13,7 +14,7 @@ export async function requireKnowledgeAccess(req, res) {
 
 /** Ingest / delete / reprocess — admin only (read stays module-scoped). */
 export async function requireKnowledgeAdminAccess(req, res) {
-  const auth = await verifyAdminAgent(req);
+  const auth = await verifyBearerAdmin(req);
   if (!auth?.agent) {
     json(res, 403, { error: "forbidden", message: "נדרשת הרשאת מנהל לניהול מסמכי ידע" }, req);
     return null;

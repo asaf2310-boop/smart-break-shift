@@ -3,6 +3,7 @@ import { Lock, Mail } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { supabaseConfigured } from "@/api/supabase";
 import {
+  agentConfirmPasswordReset,
   agentHasPendingPasswordReset,
   agentLoginWithPassword,
   agentRequestFirstLogin,
@@ -34,7 +35,11 @@ const MODES = {
   TEMP_VERIFY: "temp_verify",
   FORGOT: "forgot",
   FIRST_LOGIN: "first_login",
+  CODE_VERIFY: "code_verify",
 };
+
+const RESET_CODE_LENGTH = 6;
+const INVALID_RESET_CODE_FORMAT_MSG = `יש להזין את קוד האימות בן ${RESET_CODE_LENGTH} הספרות מה-SMS`;
 
 export default function AgentLogin({ onSuccess }) {
   if (demoModeEnabled) {
@@ -74,6 +79,7 @@ function EmailPasswordLogin({ onSuccess, variant = "demo" }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [resetCode, setResetCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(() =>
     isProd && !supabaseConfigured
@@ -93,6 +99,15 @@ function EmailPasswordLogin({ onSuccess, variant = "demo" }) {
     setMode(MODES.LOGIN);
     setPassword("");
     resetMessages();
+  };
+
+  const goToCodeVerify = (message) => {
+    setInfo(message || "");
+    setError("");
+    setResetCode("");
+    setPassword("");
+    setConfirmPassword("");
+    setMode(MODES.CODE_VERIFY);
   };
 
   const goToFirstLogin = () => {
@@ -122,7 +137,7 @@ function EmailPasswordLogin({ onSuccess, variant = "demo" }) {
         }
         if (result.error === "needs_first_login") {
           goToFirstLogin();
-          setInfo("הזן/י את האימייל ולחץ/י «המשך» — נשלח SMS לכניסה ראשונה.");
+          setInfo("הזן/י את האימייל ולחץ/י «המשך» — נשלח קוד אימות ב-SMS לכניסה ראשונה.");
           return;
         }
         setError(result.message || INVALID_CREDENTIALS_MSG);
@@ -143,9 +158,8 @@ function EmailPasswordLogin({ onSuccess, variant = "demo" }) {
     try {
       const result = await agentRequestFirstLogin(email);
       if (result.ok) {
-        setInfo(result.message);
-        setMode(MODES.TEMP_VERIFY);
-        setPassword("");
+        setFirstLoginFlow(true);
+        goToCodeVerify(result.message);
       } else {
         setError(result.message || "לא הצלחנו לשלוח SMS. נסה/י שוב או פנה/י למנהל.");
       }
@@ -214,10 +228,8 @@ function EmailPasswordLogin({ onSuccess, variant = "demo" }) {
     try {
       const result = await agentRequestPasswordReset(email);
       if (result.ok) {
-        setInfo(result.message);
         setFirstLoginFlow(false);
-        setMode(MODES.TEMP_VERIFY);
-        setPassword("");
+        goToCodeVerify(result.message);
       } else {
         setError(result.message || "לא הצלחנו לשלוח SMS. נסה/י שוב או פנה/י למנהל.");
       }
@@ -227,6 +239,134 @@ function EmailPasswordLogin({ onSuccess, variant = "demo" }) {
       setLoading(false);
     }
   };
+
+  const handleCodeVerify = async (e) => {
+    e.preventDefault();
+    setError("");
+    if (resetCode.replace(/\D/g, "").length !== RESET_CODE_LENGTH) {
+      setError(INVALID_RESET_CODE_FORMAT_MSG);
+      return;
+    }
+    if (password.length < PASSWORD_MIN_LENGTH) {
+      setError(PASSWORD_MIN_LENGTH_MSG);
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("הסיסמאות אינן תואמות");
+      return;
+    }
+    setLoading(true);
+    try {
+      const result = await agentConfirmPasswordReset(email, resetCode, password);
+      if (!result.ok) {
+        if (result.passwordUpdated) {
+          setFirstLoginFlow(false);
+          setMode(MODES.LOGIN);
+          setEmailStepDone(false);
+          setPassword("");
+          setConfirmPassword("");
+          setResetCode("");
+          setInfo(result.message);
+          setError("");
+          return;
+        }
+        setError(result.message || "לא הצלחנו לאמת את הקוד. נסה/י שוב.");
+        return;
+      }
+      onSuccess?.(result.session);
+    } catch {
+      setError(AGENT_AUTH_TIMEOUT_MSG);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (mode === MODES.CODE_VERIFY) {
+    return (
+      <form onSubmit={handleCodeVerify} className="font-heebo space-y-1">
+        <p className="text-sm text-muted-foreground text-center leading-relaxed mb-2">
+          הזן/י את קוד האימות ({RESET_CODE_LENGTH} ספרות) שנשלח ב-SMS ובחר/י סיסמה חדשה (לפחות{" "}
+          {PASSWORD_MIN_LENGTH} תווים). הסיסמה הנוכחית נשארת בתוקף עד לשמירה.
+        </p>
+        <Field icon={Mail} label="אימייל">
+          <Input
+            type="email"
+            value={email}
+            readOnly
+            className={cn(fieldClass, "text-muted-foreground")}
+            dir="ltr"
+          />
+        </Field>
+        <Field icon={Lock} label="קוד אימות מ-SMS">
+          <Input
+            type="text"
+            value={resetCode}
+            onChange={(e) => setResetCode(e.target.value)}
+            className={fieldClass}
+            required
+            autoFocus
+            dir="ltr"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            // Allow spaces/dashes pasted from SMS; digits are normalized before verify.
+            maxLength={RESET_CODE_LENGTH * 2}
+          />
+        </Field>
+        <Field icon={Lock} label="סיסמה חדשה">
+          <Input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className={fieldClass}
+            required
+            autoComplete="new-password"
+            {...passwordMinLengthInputProps()}
+          />
+        </Field>
+        <Field icon={Lock} label="אימות סיסמה">
+          <Input
+            type="password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            className={fieldClass}
+            required
+            autoComplete="new-password"
+            {...passwordMinLengthInputProps()}
+          />
+        </Field>
+        {error && <p className={`text-sm text-center ${errorClass}`}>{error}</p>}
+        {info && <p className={`text-sm text-center ${infoClass}`}>{info}</p>}
+        <button type="submit" disabled={loading} className={submitClass}>
+          {loading ? "שומר..." : "אימות ושמירת סיסמה"}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setResetCode("");
+            setPassword("");
+            setConfirmPassword("");
+            resetMessages();
+            setMode(firstLoginFlow && isProd ? MODES.FIRST_LOGIN : MODES.FORGOT);
+          }}
+          className="login-demo-link w-full text-sm mt-2"
+        >
+          לא קיבלתי קוד — שלח שוב
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setResetCode("");
+            setConfirmPassword("");
+            setEmailStepDone(false);
+            goToReturningLogin();
+          }}
+          className="login-demo-link w-full text-sm"
+        >
+          חזרה להתחברות
+        </button>
+      </form>
+    );
+  }
 
   if (mode === MODES.SETUP) {
     return (
@@ -276,8 +416,7 @@ function EmailPasswordLogin({ onSuccess, variant = "demo" }) {
     return (
       <form onSubmit={handleTempVerify} className="font-heebo space-y-1">
         <p className="text-sm text-muted-foreground text-center leading-relaxed mb-2">
-          הזן/י את הסיסמה הזמנית שנשלחה ב-SMS ({PASSWORD_MIN_LENGTH} ספרות). לאחר מכן תגדיר/י
-          סיסמה אישית.
+          הזן/י את הסיסמה הזמנית שקיבלת מהמנהל. לאחר מכן תגדיר/י סיסמה אישית.
         </p>
         <Field icon={Mail} label="אימייל">
           <Input
@@ -288,7 +427,7 @@ function EmailPasswordLogin({ onSuccess, variant = "demo" }) {
             dir="ltr"
           />
         </Field>
-        <Field icon={Lock} label="סיסמה זמנית מ-SMS">
+        <Field icon={Lock} label="סיסמה זמנית">
           <Input
             type="password"
             value={password}
@@ -313,7 +452,7 @@ function EmailPasswordLogin({ onSuccess, variant = "demo" }) {
           onClick={() => {
             setPassword("");
             resetMessages();
-            if (firstLoginFlow) {
+            if (firstLoginFlow && isProd) {
               setMode(MODES.FIRST_LOGIN);
             } else {
               setMode(MODES.FORGOT);
@@ -321,7 +460,7 @@ function EmailPasswordLogin({ onSuccess, variant = "demo" }) {
           }}
           className="login-demo-link w-full text-sm mt-2"
         >
-          לא קיבלתי SMS — שלח שוב
+          אין לי סיסמה זמנית — שלח קוד אימות ב-SMS
         </button>
       </form>
     );
@@ -331,7 +470,8 @@ function EmailPasswordLogin({ onSuccess, variant = "demo" }) {
     return (
       <form onSubmit={handleForgot} className="font-heebo">
         <p className="text-sm text-muted-foreground text-center leading-relaxed mb-3">
-          נשלחה סיסמה זמנית ב-SMS ({PASSWORD_MIN_LENGTH} ספרות). לאחר האימות תגדיר/י סיסמה חדשה.
+          נשלח קוד אימות חד-פעמי ב-SMS לטלפון הרשום. הסיסמה הנוכחית נשארת בתוקף עד שתגדיר/י
+          סיסמה חדשה.
         </p>
         <Field icon={Mail} label="אימייל">
           <Input
@@ -347,7 +487,7 @@ function EmailPasswordLogin({ onSuccess, variant = "demo" }) {
         {error && <p className={`text-sm text-center ${errorClass}`}>{error}</p>}
         {info && <p className={`text-sm text-center ${infoClass}`}>{info}</p>}
         <button type="submit" disabled={loading} className={submitClass}>
-          {loading ? "שולח..." : "שלח סיסמה זמנית ב-SMS"}
+          {loading ? "שולח..." : "שלח קוד אימות ב-SMS"}
         </button>
         <button
           type="button"
@@ -364,7 +504,7 @@ function EmailPasswordLogin({ onSuccess, variant = "demo" }) {
     return (
       <form onSubmit={handleFirstLogin} className="font-heebo">
         <p className="text-sm text-muted-foreground text-center leading-relaxed mb-3">
-          כניסה ראשונה — הזן/י את האימייל שרשם המנהל. נשלח SMS עם סיסמה זמנית ({PASSWORD_MIN_LENGTH}{" "}
+          כניסה ראשונה — הזן/י את האימייל שרשם המנהל. נשלח קוד אימות ב-SMS ({RESET_CODE_LENGTH}{" "}
           ספרות), ואז תבחר/י סיסמה אישית.
         </p>
         <Field icon={Mail} label="אימייל">
@@ -525,8 +665,20 @@ function EmailPasswordLogin({ onSuccess, variant = "demo" }) {
         </Field>
       )}
       {error && <p className={`text-sm text-center ${errorClass}`}>{error}</p>}
+      {info && <p className={`text-sm text-center ${infoClass}`}>{info}</p>}
       <button type="submit" disabled={loading} className={submitClass}>
         {loading ? "מתחבר..." : showPasswordField ? "כניסה" : "המשך"}
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          setMode(MODES.FORGOT);
+          setEmailStepDone(false);
+          resetMessages();
+        }}
+        className="login-demo-link w-full text-sm mt-2"
+      >
+        שכחתי סיסמה
       </button>
     </form>
   );

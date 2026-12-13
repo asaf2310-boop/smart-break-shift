@@ -122,6 +122,7 @@ function createSeedStore() {
         short_max_per_slot: 1,
         lunch_max_per_slot: 2,
         show_shortage_notice: false,
+        registration_override_open: true,
       },
     ],
     shiftRegistrations,
@@ -223,7 +224,23 @@ function createEntity(entityName) {
   return {
     async filter(filters = {}) {
       const rows = readStore()[storeKey] || [];
-      return rows.filter((row) => matchesFilters(row, filters));
+      const matched = rows.filter((row) => matchesFilters(row, filters));
+      // Demo: a client may try the app at any hour, so a day without break
+      // settings starts with the admin "open registration after deadline"
+      // override ON (the admin can switch it off to demonstrate the 10:00 rule).
+      if (entityName === "BreakSettings" && !matched.length && typeof filters.date === "string") {
+        const store = readStore();
+        const row = {
+          id: makeId("bset"),
+          date: filters.date,
+          registration_override_open: true,
+          created_at: new Date().toISOString(),
+        };
+        store[storeKey] = [...(store[storeKey] || []), row];
+        writeStore(store);
+        return [row];
+      }
+      return matched;
     },
 
     async list(order = "-created_at", limit = 100) {
@@ -275,7 +292,7 @@ function createEntity(entityName) {
       return saved;
     },
 
-    async update(id, row) {
+    async update(id, row, { allowNoRows = false } = {}) {
       const store = readStore();
 
       let updated = null;
@@ -284,6 +301,13 @@ function createEntity(entityName) {
         updated = { ...existing, ...row };
         return updated;
       });
+      if (!updated) {
+        if (allowNoRows) return null;
+        // Same contract as the Supabase client (dataClient.update).
+        const err = new Error("העדכון לא נשמר — הרשומה לא נמצאה או שאין לך הרשאה לעדכן אותה (update_no_rows)");
+        err.code = "update_no_rows";
+        throw err;
+      }
       writeStore(store);
       return updated;
     },

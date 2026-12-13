@@ -1,6 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-export const WEBRTC_JOIN_TOKEN_PREFIX = "wj1.";
+/** v2: HMAC is domain-separated with WEBRTC_JOIN_HMAC_CONTEXT (wj1 tokens are no longer accepted). */
+export const WEBRTC_JOIN_TOKEN_PREFIX = "wj2.";
+const WEBRTC_JOIN_HMAC_CONTEXT = "webrtc-join:v2";
 export const DEFAULT_WEBRTC_JOIN_TTL_SEC = 15 * 60;
 
 export function getWebrtcJoinTtlSec() {
@@ -14,12 +16,13 @@ export function webrtcJoinRequireEnabled() {
   return raw !== "false" && raw !== "0";
 }
 
+/** Optional dedicated secret; falls back to GUEST_LINK_SECRET (the HMAC label keeps them separate). */
 function getJoinSecret() {
-  return String(process.env.GUEST_LINK_SECRET || "").trim();
+  return String(process.env.WEBRTC_JOIN_SECRET || process.env.GUEST_LINK_SECRET || "").trim();
 }
 
 function canonicalString(payload) {
-  return `${payload.sid}|${payload.r}|${payload.fp || ""}|${payload.aid || ""}|${payload.exp}|${payload.iat}`;
+  return `${WEBRTC_JOIN_HMAC_CONTEXT}|${payload.sid}|${payload.r}|${payload.fp || ""}|${payload.aid || ""}|${payload.exp}|${payload.iat}`;
 }
 
 function parsePayloadJson(payloadB64) {

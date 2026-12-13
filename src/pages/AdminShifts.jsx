@@ -97,10 +97,6 @@ export default function AdminShifts() {
           </button>
         </div>
 
-        <p className="text-center text-[11px] text-slate-500 mb-2 font-mono" dir="ltr">
-          weekStart={formatDateStr(weekStart)} · current {formatDateStr(weekDays[0])}–{formatDateStr(weekDays[4])} · next {formatDateStr(addDays(weekStart, 7))}–{formatDateStr(addDays(weekStart, 11))}
-        </p>
-
         {adminWeekOffset !== 0 && (
           <p className="text-center text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2 mb-4">
             צופים בשבוע {adminWeekOffset > 0 ? "עתידי" : "קודם"} ({format(weekDays[0], "dd/MM/yyyy")}–{format(weekDays[4], "dd/MM/yyyy")}).

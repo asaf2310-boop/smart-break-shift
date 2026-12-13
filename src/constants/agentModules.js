@@ -1,8 +1,10 @@
 /** מזהה ישן — מעניק גישה למדריך תשלומים (תאימות לאחור) */
 export const LEGACY_KNOWLEDGE_MODULE = "knowledge";
 
-/** מזהי מודולים שניתן להקצות לנציג */
-export const AGENT_MODULE_IDS = [
+import { isProductModuleEnabled } from "@/constants/productModules";
+
+/** כל המודולים הקיימים במוצר */
+const ALL_AGENT_MODULE_IDS = [
   "breaks",
   "shifts",
   "training",
@@ -15,6 +17,9 @@ export const AGENT_MODULE_IDS = [
   "knowledge_guide",
   "google_review",
 ];
+
+/** מזהי מודולים שניתן להקצות לנציג — רק אלה שפעילים במהדורה הזו (VITE_ENABLED_MODULES) */
+export const AGENT_MODULE_IDS = ALL_AGENT_MODULE_IDS.filter(isProductModuleEnabled);
 
 /** מודולים שמופעלים כברירת מחדל גם כשחסרים ברשומה ישנה (לפני מיגרציה) */
 const MODULES_DEFAULT_ON_IF_MISSING = new Set(["google_review"]);
@@ -85,6 +90,7 @@ function hasLegacyKnowledgeChatModule(modules) {
 }
 
 export function agentHasModule(modules, moduleId) {
+  if (!isProductModuleEnabled(moduleId)) return false;
   if (isModuleExplicitlyDenied(modules, moduleId)) return false;
   if (hasLegacyKnowledgeModule(modules) && moduleId === "knowledge_guide") {
     return true;

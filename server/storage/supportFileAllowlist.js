@@ -40,6 +40,63 @@ export const SUPPORT_FILE_ALLOWED_MIME_TYPES = new Set([
   "application/x-zip-compressed",
 ]);
 
+/** Max support-file size — keep in sync with MAX_SUPPORT_FILE_BYTES (client) and bucket file_size_limit. */
+export const SUPPORT_FILE_MAX_BYTES = 20 * 1024 * 1024;
+
+/** MIME types accepted per extension (lenient where browsers/OSes differ, e.g. CSV on Windows). */
+const MIME_BY_EXTENSION = {
+  ".pdf": ["application/pdf"],
+  ".png": ["image/png"],
+  ".jpg": ["image/jpeg"],
+  ".jpeg": ["image/jpeg"],
+  ".gif": ["image/gif"],
+  ".webp": ["image/webp"],
+  ".heic": ["image/heic", "image/heif"],
+  ".heif": ["image/heif", "image/heic"],
+  ".doc": ["application/msword"],
+  ".docx": ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+  ".xls": ["application/vnd.ms-excel"],
+  ".xlsx": ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+  ".csv": ["text/csv", "text/plain", "application/vnd.ms-excel"],
+  ".txt": ["text/plain"],
+  ".zip": ["application/zip", "application/x-zip-compressed"],
+};
+
+/**
+ * Stricter checks for the signed-URL upload path, where the server never sees the bytes:
+ * the declared MIME must be a concrete allowed type that matches the extension (the client
+ * PUTs with this Content-Type, and the bucket's allowed_mime_types enforces it), and a
+ * declared size must be within the limit (bucket file_size_limit enforces the actual size).
+ */
+export function validateSupportSignedUploadRequest({ extension, mimeType, fileSizeBytes } = {}) {
+  const ext = String(extension || "").toLowerCase();
+  const mime = String(mimeType || "").trim().toLowerCase().split(";")[0].trim();
+  const allowedForExt = MIME_BY_EXTENSION[ext];
+  if (!allowedForExt) {
+    return { ok: false, error: "unsupported_type", message: "סוג קובץ לא נתמך" };
+  }
+  if (!mime || mime === "application/octet-stream" || !allowedForExt.includes(mime)) {
+    return {
+      ok: false,
+      error: "unsupported_mime",
+      message: "סוג התוכן של הקובץ אינו תואם לסיומת או אינו מותר",
+    };
+  }
+  if (fileSizeBytes != null && fileSizeBytes !== "") {
+    const size = Number(fileSizeBytes);
+    if (!Number.isFinite(size) || size < 0) {
+      return { ok: false, error: "invalid_size", message: "גודל קובץ לא תקין" };
+    }
+    if (size === 0) {
+      return { ok: false, error: "empty_file", message: "הקובץ ריק" };
+    }
+    if (size > SUPPORT_FILE_MAX_BYTES) {
+      return { ok: false, error: "file_too_large", message: "הקובץ גדול מדי — מקסימום 20MB" };
+    }
+  }
+  return { ok: true, mimeType: mime };
+}
+
 const BLOCKED_EXTENSIONS = new Set([
   ".html",
   ".htm",

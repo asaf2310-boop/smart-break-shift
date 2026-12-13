@@ -30,7 +30,11 @@ import {
 } from "../server/agent/breakRegistrationAdminService.js";
 import { adminSoftDeleteAgent } from "../server/agent/agentAdminService.js";
 import { adminUpdateVacationRequestStatus } from "../server/agent/vacationRequestAdminService.js";
-import { requestPasswordResetByEmail, requestFirstLoginByEmail } from "../server/agent/agentPasswordResetService.js";
+import {
+  confirmPasswordResetByEmail,
+  requestFirstLoginByEmail,
+  requestPasswordResetByEmail,
+} from "../server/agent/agentPasswordResetService.js";
 import {
   guestLinkApiReady,
   mintGuestLinkForSession,
@@ -82,6 +86,7 @@ const templateSmsRateByUser = new Map();
 const wealthyGuideSmsRateByUser = new Map();
 const sipTokenRateByUser = new Map();
 const passwordResetRateByIp = new Map();
+const passwordResetConfirmRateByIp = new Map();
 const storageUploadRateByKey = new Map();
 
 const GUEST_RESOLVE_RATE_MAX = 60;
@@ -102,6 +107,7 @@ const SIP_TOKEN_RATE_MAX = 30;
 const SIP_TOKEN_RATE_WINDOW_MS = 60 * 60 * 1000;
 const PASSWORD_RESET_RATE_MAX = 12;
 const PASSWORD_RESET_RATE_WINDOW_MS = 60 * 60 * 1000;
+const PASSWORD_RESET_CONFIRM_RATE_MAX = 30;
 const STORAGE_UPLOAD_RATE_MAX = 90;
 
 function rateLimitResponse(res, req, retryAfterSec) {
@@ -433,7 +439,7 @@ export default async function handler(req, res) {
 
     const email = String(body.email || "").trim();
     try {
-      const result = await requestPasswordResetByEmail(email);
+      const result = await requestPasswordResetByEmail(email, { ip: getClientIp(req) });
       const status = result.ok ? 200 : 400;
       return json(res, status, result, req);
     } catch (err) {
@@ -444,6 +450,45 @@ export default async function handler(req, res) {
         { ok: false, message: "לא הצלחנו לעבד את הבקשה" },
         req
       );
+    }
+  }
+
+  if (action === "confirm_password_reset") {
+    if (
+      !await enforceIpRateLimitWindow(
+        res,
+        req,
+        passwordResetConfirmRateByIp,
+        PASSWORD_RESET_CONFIRM_RATE_MAX,
+        PASSWORD_RESET_RATE_WINDOW_MS,
+        "password_reset_confirm"
+      )
+    ) {
+      return;
+    }
+
+    try {
+      const result = await confirmPasswordResetByEmail({
+        email: String(body.email || "").trim(),
+        code: String(body.code || "").trim(),
+        newPassword: typeof body.newPassword === "string" ? body.newPassword : "",
+      });
+      if (result.ok) {
+        void logSecurityEvent({
+          action: "agent_password_reset",
+          actorAgentId: result.agentId || null,
+          resourceType: "agent",
+          resourceId: result.agentId || null,
+          metadata: { method: "sms_code" },
+          req,
+        });
+        return json(res, 200, { ok: true, message: result.message }, req);
+      }
+      const status = result.error === "reset_unavailable" || result.error === "not_configured" ? 503 : 400;
+      return json(res, status, result, req);
+    } catch (err) {
+      console.error("[agent-auth] confirm_password_reset", err);
+      return json(res, 500, { ok: false, message: "לא הצלחנו לעבד את הבקשה" }, req);
     }
   }
 
@@ -463,7 +508,7 @@ export default async function handler(req, res) {
 
     const email = String(body.email || "").trim();
     try {
-      const result = await requestFirstLoginByEmail(email);
+      const result = await requestFirstLoginByEmail(email, { ip: getClientIp(req) });
       const status = result.ok ? 200 : 400;
       return json(res, status, result, req);
     } catch (err) {

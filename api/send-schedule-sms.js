@@ -1,6 +1,6 @@
 /** Vercel serverless — שליחת SMS שיבוץ דרך Inforu (פרטי חשבון ב-process.env בלבד) */
 
-import { verifyAdminAgent } from "../server/agent/agentAuthService.js";
+import { verifyBearerAdmin } from "../server/security/adminBearerAuth.js";
 import { getSupabaseAdmin } from "../server/knowledge/supabaseAdmin.js";
 import { logSecurityEvent } from "../server/security/auditLog.js";
 import { json, readJsonBody, handleOptions, isSameOrigin } from "../server/knowledge/httpUtils.js";
@@ -158,7 +158,7 @@ export default async function handler(req, res) {
     return json(res, 403, { error: "forbidden", message: "CORS: same origin only" }, req);
   }
 
-  const adminAuth = await verifyAdminAgent(req, {});
+  const adminAuth = await verifyBearerAdmin(req);
   if (!adminAuth?.agent) {
     return json(res, 403, { error: "forbidden", message: "נדרשת הרשאת מנהל" }, req);
   }

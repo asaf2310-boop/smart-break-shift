@@ -7,20 +7,17 @@ import {
   signWebrtcJoinToken,
   verifyWebrtcJoinToken,
 } from "./webrtcJoinToken.js";
-
-function normalizeName(value) {
-  return String(value || "").trim().toLowerCase();
-}
+import {
+  agentCanAccessSupportSession,
+  selectSupportSessionRow,
+  stampSupportSessionAgentId,
+} from "../support/supportSessionOwnership.js";
 
 async function loadActiveSession(sessionId) {
   const supabase = getSupabaseAdmin();
   if (!supabase) return { ok: false, error: "supabase_not_configured" };
 
-  const { data, error } = await supabase
-    .from("support_sessions")
-    .select("id, status, agent_name")
-    .eq("id", sessionId)
-    .maybeSingle();
+  const { data, error } = await selectSupportSessionRow(supabase, sessionId, "id, status, agent_name");
 
   if (error) {
     console.warn("[webrtcJoinService] session load failed", error.message);
@@ -32,10 +29,7 @@ async function loadActiveSession(sessionId) {
 }
 
 function verifyAgentOwnsSession(agent, sessionRow) {
-  const owns =
-    normalizeName(sessionRow.agent_name) === normalizeName(agent.displayName);
-  const isAdmin = agent.isAdmin === true;
-  if (!owns && !isAdmin) return { ok: false, error: "forbidden" };
+  if (!agentCanAccessSupportSession(agent, sessionRow)) return { ok: false, error: "forbidden" };
   return { ok: true };
 }
 
@@ -55,6 +49,7 @@ export async function mintWebrtcJoinToken({ sessionId, role, agent, guestToken, 
     if (!agent?.id) return { ok: false, error: "unauthorized" };
     const authz = verifyAgentOwnsSession(agent, loaded.session);
     if (!authz.ok) return authz;
+    await stampSupportSessionAgentId(getSupabaseAdmin(), loaded.session, agent);
   } else {
     const token = String(guestToken || "").trim();
     const authz = verifyGuestLinkToken(token);

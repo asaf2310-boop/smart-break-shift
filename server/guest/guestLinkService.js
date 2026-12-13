@@ -9,10 +9,11 @@ import { auditGuestAccess } from "./guestSupportService.js";
 import { guestLinkOneTimeEnabled } from "./guestLinkOneTime.js";
 import { redeemGuestLinkOnResolve } from "./guestLinkRedemption.js";
 import { logSecurityEvent } from "../security/auditLog.js";
-
-function normalizeName(value) {
-  return String(value || "").trim().toLowerCase();
-}
+import {
+  agentCanAccessSupportSession,
+  selectSupportSessionRow,
+  stampSupportSessionAgentId,
+} from "../support/supportSessionOwnership.js";
 
 function mapSessionRow(row) {
   if (!row?.id) return null;
@@ -43,13 +44,11 @@ export async function mintGuestLinkForSession({ sessionId, kind, agent }) {
   }
 
   const supabase = getSupabaseAdmin();
-  const { data, error } = await supabase
-    .from("support_sessions")
-    .select(
-      "id, session_type, created_at, agent_name, customer_email, crm_customer_id, status, short_code"
-    )
-    .eq("id", id)
-    .maybeSingle();
+  const { data, error } = await selectSupportSessionRow(
+    supabase,
+    id,
+    "id, session_type, created_at, agent_name, customer_email, crm_customer_id, status, short_code"
+  );
 
   if (error) {
     console.warn("[guestLinkService] mint load failed", error.message);
@@ -60,14 +59,10 @@ export async function mintGuestLinkForSession({ sessionId, kind, agent }) {
     return { ok: false, error: "not_found" };
   }
 
-  if (!agent?.displayName) {
+  if (!agent?.id || !agentCanAccessSupportSession(agent, data)) {
     return { ok: false, error: "forbidden" };
   }
-  const ownsSession = normalizeName(data.agent_name) === normalizeName(agent.displayName);
-  const isAdmin = agent.isAdmin === true;
-  if (!ownsSession && !isAdmin) {
-    return { ok: false, error: "forbidden" };
-  }
+  await stampSupportSessionAgentId(supabase, data, agent);
 
   const sessionKind = data.session_type === "rustdesk" ? "consent" : "screen";
   const resolvedKind = kind === "consent" || kind === "screen" ? kind : sessionKind;

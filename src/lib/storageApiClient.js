@@ -74,6 +74,7 @@ export async function apiPrepareSupportFileUpload({
   uploadedBy = "agent",
   guestToken = null,
   fileBase64 = null,
+  fileSizeBytes = null,
 }) {
   const token =
     guestToken || (uploadedBy === "guest" ? getGuestLinkToken(sessionId) : null);
@@ -85,6 +86,8 @@ export async function apiPrepareSupportFileUpload({
       mimeType,
       uploadedBy,
       ...(fileBase64 ? { fileBase64 } : {}),
+      // Optional: server rejects declared sizes over the limit before issuing a signed URL.
+      ...(Number.isFinite(fileSizeBytes) && fileSizeBytes > 0 ? { fileSizeBytes } : {}),
     },
     { requireBearer: uploadedBy === "agent", guestToken: token }
   );
