@@ -109,12 +109,15 @@ npm run build:apk
 
 ## הגירות מסד נתונים (Supabase) — אבטחה
 
-יש להריץ לפי הסדר ב-SQL Editor, **לפני** פריסת הקוד החדש לפרודקשן:
+יש להריץ לפי הסדר ב-SQL Editor, **לפני** פריסת הקוד החדש לפרודקשן.
+
+> סטטוס (דצמבר 2026): phase23, phase25, phase26 הורצו על פרודקשן. phase27 כבר תואם את המצב הקיים. phase24 ממתין.
+> משתני Vercel שהוגדרו בפרויקט `smart-break-shift-2phm`: `PASSWORD_RESET_CODE_SECRET`, `WEBRTC_JOIN_SECRET`, `SIP_TOKEN_SECRET`, `EMAIL_ALLOW_RAW_HTML=false`.
 
 1. `supabase/security_phase23_password_reset_codes.sql` — טבלת קודי איפוס סיסמה (חובה: בלעדיה "שכחתי סיסמה" לא זמין).
 2. `supabase/security_phase25_break_capacity_lock.sql` — מגבלת תפוסה להפסקות עם נעילה (הטריגר חסר כרגע בפרודקשן).
 3. `supabase/security_phase26_support_session_agent_id.sql` — בעלות על סשן תמיכה לפי משתמש מחובר.
 4. `supabase/security_phase27_storage_limits.sql` — מגבלות גודל/סוג בבאקטים.
-5. `supabase/security_phase24_agents_anon_lookup.sql` — **רק אחרי** שהקוד החדש פרוס (הקוד הישן עדיין קורא את טבלת agents כאנונימי).
+5. `supabase/security_phase24_agents_anon_lookup.sql` — מוסיף RPC `agent_login_hint` ומסיר את מדיניות הקריאה האנונימית (לאנונימי כבר אין הרשאת SELECT בפועל, כך שזה בטוח בכל שלב).
 
 משתני סביבה חדשים ב-Vercel: `PASSWORD_RESET_CODE_SECRET`, `WEBRTC_JOIN_SECRET`, `TURN_SECRET` (אם יש שרת TURN), `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN` (rate limit), `SIP_TOKEN_SECRET`, `EMAIL_FROM`. אחרי הפריסה: `EMAIL_ALLOW_RAW_HTML=false`.
