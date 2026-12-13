@@ -1,6 +1,6 @@
 import { customerChatEnabled, crmEnabled, demoModeEnabled } from "@/api/demoClient";
 import { isNativeApp } from "@/lib/nativePlatform";
-import { isProductModuleEnabled } from "@/constants/productModules";
+import { isLimitedEdition, isProductModuleEnabled } from "@/constants/productModules";
 
 const ADMIN_DEV_ROUTES_CORE = [
   { path: "/admin", label: "דשבורד מנהל" },
@@ -44,7 +44,8 @@ export const ADMIN_DEV_ROUTES = [
 ];
 
 export function isAdminDevLinksVisible() {
-  if (isNativeApp) return false;
+  // Client editions (VITE_ENABLED_MODULES) and the native app never show developer links.
+  if (isNativeApp || isLimitedEdition) return false;
   return import.meta.env.DEV || demoModeEnabled;
 }
 
