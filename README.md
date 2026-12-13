@@ -73,6 +73,16 @@ VITE_DEMO_MODE=true
 
 צ'קליסט מיתוג בפרודקשן (בלי דמו): [`docs/DEPLOY_BRAND_CHECKLIST.md`](docs/DEPLOY_BRAND_CHECKLIST.md).
 
+## אפליקציה במסך הבית (Android + iPhone) — מומלץ
+
+האתר הוא Web App שניתן להתקין במסך הבית בלי חנות ובלי APK:
+
+- **Android (Chrome / Samsung):** בפתיחת האתר מופיע באנר „הוספה למסך הבית" עם כפתור **התקנה** (או תפריט ⋮ ← „התקנת אפליקציה").
+- **iPhone / iPad (Safari):** כפתור שיתוף ← „הוספה למסך הבית". הבאנר באתר מציג את ההוראות.
+- נפתח במסך מלא עם אייקון משלו. המניפסט וה-Service Worker נוצרים ב-build (`scripts/pwaPlugin.mjs`), השם לפי `VITE_APP_TITLE`.
+
+**גרסת הלקוח (הפסקות + משמרות, דמו):** פרויקט Vercel `allincenter-shifts` עם `VITE_DEMO_MODE=true`, `VITE_ENABLED_MODULES=breaks,shifts`. מתעדכן אוטומטית בכל push ל-main.
+
 ## אפליקציית Android (APK) — הדגמה ללקוח
 
 ה-APK עוטף את אותה אפליקציית ווב עם Capacitor, במצב **דמו** (נתונים פיקטיביים שנשמרים במכשיר בלבד — בלי Supabase ובלי נתוני פרודקשן).
