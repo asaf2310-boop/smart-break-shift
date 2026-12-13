@@ -6,6 +6,7 @@ import { applyBrandDocumentClasses } from '@/lib/brandShell'
 import { migrateLegacyBrowserStorage } from '@/lib/browserStoragePolicy'
 import { logPeerJsSecurityWarningsOnce } from '@/lib/webrtcConfig'
 import { initNativeShell } from '@/lib/nativePlatform'
+import { initPwa } from '@/lib/pwa'
 import '@/index.css'
 
 applyAppTitle()
@@ -13,6 +14,7 @@ applyBrandDocumentClasses()
 migrateLegacyBrowserStorage()
 logPeerJsSecurityWarningsOnce()
 initNativeShell()
+initPwa()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <App />

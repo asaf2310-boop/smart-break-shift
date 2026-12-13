@@ -24,6 +24,7 @@ const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 import LiveDataSync from '@/components/LiveDataSync';
 import FloatingChatWidget from '@/components/chat/FloatingChatWidget';
 import SoftphoneWidget from '@/components/telephony/SoftphoneWidget';
+import InstallAppBanner from '@/components/pwa/InstallAppBanner';
 import { ChatPanelProvider } from '@/context/ChatPanelContext';
 import { TelephonyProvider } from '@/context/TelephonyContext';
 import { FloatingWidgetsLayerProvider } from '@/context/FloatingWidgetsLayerContext';
@@ -269,6 +270,7 @@ function App() {
           </AgentSessionProvider>
         </Router>
         <Toaster />
+        <InstallAppBanner />
       </QueryClientProvider>
     </AuthProvider>
   )

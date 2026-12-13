@@ -1,14 +1,15 @@
 import path from "path";
 import { fileURLToPath } from "url";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
+import { pwaPlugin } from "./scripts/pwaPlugin.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   logLevel: "error",
-  plugins: [react()],
+  plugins: [react(), pwaPlugin(loadEnv(mode, process.cwd(), "VITE_"))],
   assetsInclude: ["**/*.bcmap", "**/*.pfb"],
   resolve: {
     alias: {
@@ -25,4 +26,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));
