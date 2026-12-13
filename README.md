@@ -81,7 +81,7 @@ VITE_DEMO_MODE=true
 - **iPhone / iPad (Safari):** כפתור שיתוף ← „הוספה למסך הבית". הבאנר באתר מציג את ההוראות.
 - נפתח במסך מלא עם אייקון משלו. המניפסט וה-Service Worker נוצרים ב-build (`scripts/pwaPlugin.mjs`), השם לפי `VITE_APP_TITLE`.
 
-**גרסת הלקוח (הפסקות + משמרות, דמו):** פרויקט Vercel `allincenter-shifts` עם `VITE_DEMO_MODE=true`, `VITE_ENABLED_MODULES=breaks,shifts`. מתעדכן אוטומטית בכל push ל-main.
+**גרסת הלקוח (הפסקות + משמרות, דמו):** https://demo.allincenter.co.il — פרויקט Vercel `allincenter-shifts` עם `VITE_DEMO_MODE=true`, `VITE_ENABLED_MODULES=breaks,shifts`. מתעדכן אוטומטית בכל push ל-main.
 
 ## אפליקציית Android (APK) — הדגמה ללקוח
 
@@ -91,8 +91,10 @@ VITE_DEMO_MODE=true
 
 | תפקיד | אימייל | סיסמה |
 |-------|--------|-------|
-| מנהל | `admin@demo.local` | `Demo-Admin-2026` |
-| נציג | `agent@demo.local` | `Demo-Agent-2026` |
+| מנהל | `admin@demo.allincenter.co.il` | `Demo-Admin-2026` |
+| נציג | `agent@demo.allincenter.co.il` | `Demo-Agent-2026` |
+
+(ב-APK הישן עובדים גם `admin@demo.local` / `agent@demo.local` עם אותן סיסמאות.)
 
 **בנייה:** דרוש JDK 21 ו-Android SDK (משתנה `ANDROID_HOME` או `android/local.properties`).
 

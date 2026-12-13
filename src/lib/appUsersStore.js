@@ -17,6 +17,10 @@ const DEMO_SEED_USERS = [
  * data lives in the browser's localStorage, never in Supabase).
  */
 export const DEMO_TEST_ACCOUNTS = [
+  // demo.allincenter.co.il client demo (the subdomain has no MX: nothing is ever emailed).
+  { id: "user_aic_demo_admin", email: "admin@demo.allincenter.co.il", name: "מנהל דמו", active: true, blocked: false, needsPasswordSetup: false, password: "Demo-Admin-2026", isAdmin: true, crmRole: CRM_ROLES.MANAGER, modules: [...DEFAULT_AGENT_MODULES] },
+  { id: "user_aic_demo_agent", email: "agent@demo.allincenter.co.il", name: "נציג דמו", active: true, blocked: false, needsPasswordSetup: false, password: "Demo-Agent-2026", isAdmin: false, crmRole: CRM_ROLES.AGENT, modules: [...DEFAULT_AGENT_MODULES] },
+  // Kept for the Android APK already handed out.
   { id: "user_demo_admin", email: "admin@demo.local", name: "מנהל בדיקות", active: true, blocked: false, needsPasswordSetup: false, password: "Demo-Admin-2026", isAdmin: true, crmRole: CRM_ROLES.MANAGER, modules: [...DEFAULT_AGENT_MODULES] },
   { id: "user_demo_agent", email: "agent@demo.local", name: "נציג בדיקות", active: true, blocked: false, needsPasswordSetup: false, password: "Demo-Agent-2026", isAdmin: false, crmRole: CRM_ROLES.AGENT, modules: [...DEFAULT_AGENT_MODULES] },
 ];
