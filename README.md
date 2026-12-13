@@ -118,6 +118,7 @@ npm run build:apk
 2. `supabase/security_phase25_break_capacity_lock.sql` — מגבלת תפוסה להפסקות עם נעילה (הטריגר חסר כרגע בפרודקשן).
 3. `supabase/security_phase26_support_session_agent_id.sql` — בעלות על סשן תמיכה לפי משתמש מחובר.
 4. `supabase/security_phase27_storage_limits.sql` — מגבלות גודל/סוג בבאקטים.
+6. `supabase/security_phase28_agents_directory.sql` — נציג רגיל רואה רק את הרשומה שלו (בלי טלפון/אימייל של אחרים); מנהל רואה הכל; שמות ל-CRM דרך `agent_directory()`.
 5. `supabase/security_phase24_agents_anon_lookup.sql` — מוסיף RPC `agent_login_hint` ומסיר את מדיניות הקריאה האנונימית (לאנונימי כבר אין הרשאת SELECT בפועל, כך שזה בטוח בכל שלב).
 
 משתני סביבה חדשים ב-Vercel: `PASSWORD_RESET_CODE_SECRET`, `WEBRTC_JOIN_SECRET`, `TURN_SECRET` (אם יש שרת TURN), `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN` (rate limit), `SIP_TOKEN_SECRET`, `EMAIL_FROM`. אחרי הפריסה: `EMAIL_ALLOW_RAW_HTML=false`.

@@ -10,15 +10,24 @@ export function clearAgentCache() {
   loadPromise = null;
 }
 
+function isMissingDirectoryFunction(error) {
+  const msg = String(error?.message || "").toLowerCase();
+  return error?.code === "PGRST202" || msg.includes("could not find the function");
+}
+
 export async function loadAgentCache() {
   if (loadPromise) return loadPromise;
   loadPromise = (async () => {
     if (!supabase) return;
-    const { data, error } = await supabase
-      .from("agents")
-      .select("id, display_name")
-      .eq("active", true)
-      .is("deleted_at", null);
+    let { data, error } = await supabase.rpc("agent_directory");
+    if (error && isMissingDirectoryFunction(error)) {
+      // Before security_phase28: fall back to the direct (wider) table read.
+      ({ data, error } = await supabase
+        .from("agents")
+        .select("id, display_name")
+        .eq("active", true)
+        .is("deleted_at", null));
+    }
     if (error) throw error;
     byId = new Map();
     byName = new Map();
