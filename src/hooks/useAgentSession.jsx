@@ -70,10 +70,18 @@ export function AgentSessionProvider({ children }) {
   }, []);
 
   const refresh = useCallback(async ({ force = false } = {}) => {
-    const valid = await validateAndRefreshAgentSession({ force });
-    await applySession(valid);
-    setValidated(true);
-    return valid;
+    try {
+      const valid = await validateAndRefreshAgentSession({ force });
+      await applySession(valid);
+      return valid;
+    } catch (err) {
+      // Callers fire-and-forget (`void refresh()`); never surface an unhandled rejection.
+      console.warn("[useAgentSession] refresh failed", err);
+      return readStoredSession().session;
+    } finally {
+      // Never leave gates stuck on the "checking permissions" spinner.
+      setValidated(true);
+    }
   }, [applySession]);
 
   useEffect(() => {

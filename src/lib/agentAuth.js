@@ -15,6 +15,7 @@ import {
   apiCompleteAgentPasswordSetup,
   apiRequestFirstLogin,
   apiSyncAgentAuth,
+  clearBearerTokenCache,
   primeBearerToken,
 } from "@/lib/agentAuthClient";
 import {
@@ -320,8 +321,12 @@ async function validateAndRefreshAgentSessionImpl() {
   }
 
   if (!agent) {
+    // Demo store is local/synchronous — a missing user means it was removed, not a timeout.
+    if (demoModeEnabled) {
+      await agentLogout();
+      return null;
+    }
     // Transient backend/read timeout — keep session only with a matching Supabase JWT.
-    if (demoModeEnabled) return session;
     if (supabaseAuthUserId && session.authUserId === supabaseAuthUserId) {
       return session;
     }
@@ -426,6 +431,8 @@ export function setAgentSession(session) {
 
 export function clearAgentSession() {
   invalidateAgentSessionValidationCache();
+  // Drop the cached JWT so the next user on this browser never reuses it.
+  clearBearerTokenCache();
   removeKey(getAgentSessionStorage(), AGENT_SESSION_KEY);
   if (typeof window !== "undefined") {
     window.localStorage.removeItem("agent_name");
@@ -633,6 +640,9 @@ export async function agentLoginWithPassword(email, password) {
   }
 
   const authUserId = data?.user?.id;
+  if (data?.session?.access_token) {
+    primeBearerToken(data.session.access_token);
+  }
   const refreshedAgent = (await resolveSupabaseAgentByEmail(normalizedEmail)) || null;
 
   if (!refreshedAgent || !canAgentAuthenticate(refreshedAgent)) {
@@ -765,8 +775,13 @@ export async function agentLogout() {
     /* telephony optional */
   }
   if (!demoModeEnabled && supabase) {
-    await supabase.auth.signOut();
+    try {
+      await supabase.auth.signOut();
+    } catch (err) {
+      console.warn("[agentAuth] signOut failed", err);
+    }
   }
+  clearBearerTokenCache();
 }
 
 export async function restoreSupabaseAgentSession() {

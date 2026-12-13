@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { BarChart3, BookOpen, Bot, CalendarClock, CalendarDays, Contact, GraduationCap, Home, MessageCircle, MessageSquareText, Monitor, ShieldCheck } from "lucide-react";
 import { useIsAdmin } from "@/hooks/useIsAdmin";
@@ -40,6 +40,13 @@ export default function AppNav() {
   const isCustomerChat = location.pathname.startsWith("/customer-chat");
 
   const useBrandNav = brandVisualEnabled;
+  const navBarRef = useRef(null);
+
+  // Phones: the tab row scrolls horizontally — keep the active tab visible.
+  useEffect(() => {
+    const active = navBarRef.current?.querySelector('[aria-current="page"]');
+    active?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  }, [location.pathname]);
 
   const tabClass = (active) =>
     `inline-flex shrink-0 items-center justify-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-2 text-xs sm:text-sm whitespace-nowrap transition-all duration-200 ${
@@ -67,38 +74,39 @@ export default function AppNav() {
         <div
           className={`${
             useBrandNav ? "hyp-nav-bar" : "m3-nav-bar"
-          } flex flex-wrap w-full p-1.5 gap-0.5 sm:gap-1 justify-center`}
+          } app-nav-scroll flex flex-nowrap md:flex-wrap overflow-x-auto md:overflow-visible w-full p-1.5 gap-0.5 sm:gap-1 justify-start md:justify-center`}
+          ref={navBarRef}
         >
-          <Link to="/" className={tabClass(location.pathname === "/")}>
+          <Link to="/" className={tabClass(location.pathname === "/")} aria-current={(location.pathname === "/") ? "page" : undefined}>
             <Home className="w-4 h-4" />
             ראשי
           </Link>
           {showTab("breaks") && (
-            <Link to="/breaks" className={tabClass(isBreaks)}>
+            <Link to="/breaks" className={tabClass(isBreaks)} aria-current={(isBreaks) ? "page" : undefined}>
               <CalendarClock className="w-4 h-4" />
               הפסקות
             </Link>
           )}
           {showTab("shifts") && (
-            <Link to="/shifts" className={tabClass(isShifts)}>
+            <Link to="/shifts" className={tabClass(isShifts)} aria-current={(isShifts) ? "page" : undefined}>
               <CalendarDays className="w-4 h-4" />
               משמרות
             </Link>
           )}
           {showTrainingTab && (
-            <Link to="/training" className={tabClass(isTraining)}>
+            <Link to="/training" className={tabClass(isTraining)} aria-current={(isTraining) ? "page" : undefined}>
               <GraduationCap className="w-4 h-4" />
               הדרכה
             </Link>
           )}
           {showTab("metrics") && (
-            <Link to="/metrics" className={tabClass(isMetrics)}>
+            <Link to="/metrics" className={tabClass(isMetrics)} aria-current={(isMetrics) ? "page" : undefined}>
               <BarChart3 className="w-4 h-4" />
               מדדים
             </Link>
           )}
           {showTab("remote_support") && (
-            <Link to="/remote-support" className={tabClass(isRemoteSupport)}>
+            <Link to="/remote-support" className={tabClass(isRemoteSupport)} aria-current={(isRemoteSupport) ? "page" : undefined}>
               <Monitor className="w-4 h-4" />
               השתלטות מרחוק
             </Link>
@@ -106,7 +114,7 @@ export default function AppNav() {
           {showTab("google_review") && (
             <Link
               to="/review-sms"
-              className={tabClass(isGoogleReview)}
+              className={tabClass(isGoogleReview)} aria-current={(isGoogleReview) ? "page" : undefined}
               onMouseEnter={() => prefetchReviewSmsConfig({ accessToken: getCachedBearerToken() })}
               onFocus={() => prefetchReviewSmsConfig({ accessToken: getCachedBearerToken() })}
             >
@@ -115,25 +123,25 @@ export default function AppNav() {
             </Link>
           )}
           {customerChatEnabled && !demoModeEnabled && showTab("customer_chat") && (
-            <Link to="/customer-chat" className={tabClass(isCustomerChat)}>
+            <Link to="/customer-chat" className={tabClass(isCustomerChat)} aria-current={(isCustomerChat) ? "page" : undefined}>
               <MessageCircle className="w-4 h-4" />
               צ&apos;אט לקוחות
             </Link>
           )}
           {showTab("ai_agent") && (
-            <Link to="/ai-agent" className={tabClass(isAiAgent)}>
+            <Link to="/ai-agent" className={tabClass(isAiAgent)} aria-current={(isAiAgent) ? "page" : undefined}>
               <Bot className="w-4 h-4" />
               סוכן AI
             </Link>
           )}
           {knowledgeEnabled && !demoModeEnabled && showKnowledgeTab && (
-            <Link to={knowledgeNavTo} className={tabClass(isKnowledge)}>
+            <Link to={knowledgeNavTo} className={tabClass(isKnowledge)} aria-current={(isKnowledge) ? "page" : undefined}>
               <BookOpen className="w-4 h-4" />
               מדריך תשלומים
             </Link>
           )}
           {showCrmTab && !demoModeEnabled && (
-            <Link to="/crm" className={tabClass(isCrm)}>
+            <Link to="/crm" className={tabClass(isCrm)} aria-current={(isCrm) ? "page" : undefined}>
               <Contact className="w-4 h-4" />
               CRM
             </Link>
@@ -141,19 +149,19 @@ export default function AppNav() {
           {demoModeEnabled && (
             <>
               {showCrmTab && (
-                <Link to="/crm" className={tabClass(isCrm)}>
+                <Link to="/crm" className={tabClass(isCrm)} aria-current={(isCrm) ? "page" : undefined}>
                   <Contact className="w-4 h-4" />
                   CRM
                 </Link>
               )}
               {showKnowledgeTab && (
-                <Link to={knowledgeNavTo} className={tabClass(isKnowledge)}>
+                <Link to={knowledgeNavTo} className={tabClass(isKnowledge)} aria-current={(isKnowledge) ? "page" : undefined}>
                   <BookOpen className="w-4 h-4" />
                   מדריך תשלומים
                 </Link>
               )}
               {showTab("customer_chat") && (
-                <Link to="/customer-chat" className={tabClass(isCustomerChat)}>
+                <Link to="/customer-chat" className={tabClass(isCustomerChat)} aria-current={(isCustomerChat) ? "page" : undefined}>
                   <MessageCircle className="w-4 h-4" />
                   צ&apos;אט
                 </Link>
@@ -165,7 +173,9 @@ export default function AppNav() {
               to="/admin"
               className={tabClass(
                 location.pathname === "/admin" || location.pathname.startsWith("/admin/")
-              )}
+              )} aria-current={(
+                location.pathname === "/admin" || location.pathname.startsWith("/admin/")
+              ) ? "page" : undefined}
             >
               <ShieldCheck className="w-4 h-4" />
               מנהל

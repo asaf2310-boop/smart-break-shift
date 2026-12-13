@@ -2,7 +2,7 @@
 
 import { json, readJsonBody, handleOptions, isSameOrigin } from "../server/knowledge/httpUtils.js";
 import { requireKnowledgeAccess } from "../server/knowledge/requireKnowledgeAccess.js";
-import { isPgVectorConfigured } from "../server/knowledge/supabaseAdmin.js";
+import { isPgVectorConfigured, sanitizeTenantId } from "../server/knowledge/supabaseAdmin.js";
 import {
   checkRateLimit,
   getRateLimitKey,
@@ -90,6 +90,7 @@ export default async function handler(req, res) {
 
   const query = String(body.query || "").trim();
   if (!query) return json(res, 400, { error: "query_required" }, req);
+  if (query.length > 2000) return json(res, 400, { error: "query_too_long" }, req);
 
   const { embedding, error: embedErr, retryAfterSec } = await embedQuery(query);
   if (embedErr || !embedding) {
@@ -101,11 +102,12 @@ export default async function handler(req, res) {
     );
   }
 
-  const topK = body.topK ?? 5;
-  const tenantId = body.tenantId ?? null;
+  const topK = Number(body.topK) || 5;
+  const tenantId = sanitizeTenantId(body.tenantId);
   const { hits, error: searchErr } = await searchKnowledgeChunks(embedding, { topK, tenantId });
   if (searchErr) {
-    return json(res, 500, { error: "search_failed", detail: searchErr }, req);
+    console.error("[knowledge-search] search failed", searchErr);
+    return json(res, 500, { error: "search_failed" }, req);
   }
 
   return json(

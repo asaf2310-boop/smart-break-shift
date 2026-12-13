@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { useToast } from "@/components/ui/use-toast";
 import { motion } from "framer-motion";
-import { ShieldCheck, Plus, X, Settings } from "lucide-react";
+import { ShieldCheck, Plus, X } from "lucide-react";
 import DateSelector from "../components/breaks/DateSelector";
 import BreakSettingsPanel from "../components/admin/BreakSettingsPanel";
 import ChatBrandingPanel from "../components/admin/ChatBrandingPanel";
@@ -13,6 +13,7 @@ import {
   SHORT_BREAK_SLOTS,
   LUNCH_BREAK_SLOTS,
   isExcludedFromSchedulingAgentName,
+  getTodayIsraelDate,
 } from "@/constants/scheduling";
 import BackendConfigBanner from "@/components/BackendConfigBanner";
 import AdminLocalhostLinksPanel from "@/components/admin/AdminLocalhostLinksPanel";
@@ -31,7 +32,7 @@ import AdminSubNav from "@/components/admin/AdminSubNav";
 import AdminKnowledgeModuleCard from "@/components/admin/AdminKnowledgeModuleCard";
 
 export default function AdminDashboard() {
-  const [selectedDate, setSelectedDate] = useState(new Date());
+  const [selectedDate, setSelectedDate] = useState(() => getTodayIsraelDate());
   const [addingTo, setAddingTo] = useState(null); // { slot, breakType }
   const [selectedAgentName, setSelectedAgentName] = useState("");
   const queryClient = useQueryClient();
@@ -83,12 +84,14 @@ export default function AdminDashboard() {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["break-registrations", dateStr] });
+      queryClient.invalidateQueries({ queryKey: ["break-day", dateStr] });
       setAddingTo(null);
       setSelectedAgentName("");
       toast({ title: "✓ נציג נוסף בהצלחה" });
     },
     onError: (error) => {
       queryClient.invalidateQueries({ queryKey: ["break-registrations", dateStr] });
+      queryClient.invalidateQueries({ queryKey: ["break-day", dateStr] });
       if (error instanceof BreakRegistrationError) {
         toast({ title: "לא ניתן להוסיף", description: error.message });
         return;
@@ -102,10 +105,12 @@ export default function AdminDashboard() {
     mutationFn: (id) => deleteBreakRegistration(dataClient, id, { admin: true }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["break-registrations", dateStr] });
+      queryClient.invalidateQueries({ queryKey: ["break-day", dateStr] });
       toast({ title: "הרשמה הוסרה" });
     },
     onError: (error) => {
       queryClient.invalidateQueries({ queryKey: ["break-registrations", dateStr] });
+      queryClient.invalidateQueries({ queryKey: ["break-day", dateStr] });
       const message = String(error?.message || "");
       if (message.includes("delete_no_rows") || message.includes("not_found")) {
         toast({ title: "לא ניתן להסיר", description: "אין הרשאה להסיר רשומה זו או שהיא כבר לא קיימת" });

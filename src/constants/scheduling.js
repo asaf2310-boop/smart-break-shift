@@ -160,6 +160,9 @@ export function getVacationRequestDateBounds({
 /** דד-ליין אילוצים: רביעי 16:00 (שבוע ההגשה — השבוע שלפני שבוע האילוצים) */
 export function getConstraintsDeadline(submissionWeekStart) {
   const wednesday = addDays(submissionWeekStart, 3);
+  // 16:00 Israel wall-clock (DST-safe), not the browser's local timezone.
+  const deadline = zonedDateTimeToUtc(formatDateStr(wednesday), 16, 0, 0);
+  if (!Number.isNaN(deadline.getTime())) return deadline;
   wednesday.setHours(16, 0, 0, 0);
   return wednesday;
 }

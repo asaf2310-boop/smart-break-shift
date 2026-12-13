@@ -38,9 +38,11 @@ function DemoResetPassword() {
 
   useEffect(() => {
     if (!supabase) return;
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setReady(Boolean(session));
-    });
+    supabase.auth.getSession()
+      .then(({ data: { session } }) => {
+        setReady(Boolean(session));
+      })
+      .catch(() => setReady(false));
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setReady(Boolean(session));
     });
@@ -59,8 +61,14 @@ function DemoResetPassword() {
       return;
     }
     setLoading(true);
-    const result = await completePasswordReset(password);
-    setLoading(false);
+    let result;
+    try {
+      result = await completePasswordReset(password);
+    } catch {
+      result = { ok: false, message: "לא הצלחנו לעדכן את הסיסמה. נסה/י שוב." };
+    } finally {
+      setLoading(false);
+    }
     if (!result.ok) {
       setError(result.message);
       return;

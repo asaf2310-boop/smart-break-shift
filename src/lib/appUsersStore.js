@@ -12,6 +12,17 @@ const DEMO_SEED_USERS = [
   { id: "user_demo_05", email: "agent05@demo.local", name: "נציג 05", active: true, blocked: false, needsPasswordSetup: true, password: null, isAdmin: false, crmRole: CRM_ROLES.NONE, modules: [...DEFAULT_AGENT_MODULES] },
 ];
 
+/**
+ * Fixed test accounts for client demos / the Android demo APK (demo mode only —
+ * data lives in the browser's localStorage, never in Supabase).
+ */
+export const DEMO_TEST_ACCOUNTS = [
+  { id: "user_demo_admin", email: "admin@demo.local", name: "מנהל בדיקות", active: true, blocked: false, needsPasswordSetup: false, password: "Demo-Admin-2026", isAdmin: true, crmRole: CRM_ROLES.MANAGER, modules: [...DEFAULT_AGENT_MODULES] },
+  { id: "user_demo_agent", email: "agent@demo.local", name: "נציג בדיקות", active: true, blocked: false, needsPasswordSetup: false, password: "Demo-Agent-2026", isAdmin: false, crmRole: CRM_ROLES.AGENT, modules: [...DEFAULT_AGENT_MODULES] },
+];
+
+DEMO_SEED_USERS.unshift(...DEMO_TEST_ACCOUNTS);
+
 function makeId() {
   return `user_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`;
 }
@@ -34,6 +45,12 @@ function readRawUsers() {
     const raw = localStorage.getItem(APP_USERS_STORAGE_KEY);
     if (raw) {
       const users = JSON.parse(raw);
+      // Older demo data may predate the fixed test accounts — add them once.
+      const missing = DEMO_TEST_ACCOUNTS.filter((t) => !users.some((u) => u.id === t.id));
+      if (missing.length) {
+        users.unshift(...missing.map((u) => ({ ...u })));
+        localStorage.setItem(APP_USERS_STORAGE_KEY, JSON.stringify(users));
+      }
       return users.map((u) => ({
         blocked: false,
         isAdmin: false,
@@ -69,7 +86,9 @@ export function listAllDemoAppUsers() {
 /** כניסה — מחזיר רשומה גם אם חסומה/נמחקה (לבדיקת הרשאה) */
 export function findDemoUserByEmailAny(email) {
   const normalized = normalizeEmail(email);
-  return readRawUsers().find((u) => normalizeEmail(u.email) === normalized) || null;
+  const matches = readRawUsers().filter((u) => normalizeEmail(u.email) === normalized);
+  // Email may be reused after a soft delete — prefer the live record.
+  return matches.find(isNotDeleted) || matches[0] || null;
 }
 
 export function findDemoUserByEmail(email) {

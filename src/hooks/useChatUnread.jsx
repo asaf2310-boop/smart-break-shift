@@ -45,7 +45,9 @@ export function ChatUnreadProvider({ children }) {
 
   const seenIdsRef = useRef(new Set());
 
-  const { data: allMessages = [] } = useQuery({
+  const baselineDoneRef = useRef(false);
+
+  const { data: allMessages = [], isSuccess: messagesLoaded } = useQuery({
     queryKey: ["chat-messages", localChat ? "local" : "remote"],
     queryFn: () => chatEntities.ChatMessage.list("-created_at", 400),
     ...getLiveQueryOptions(),
@@ -66,6 +68,15 @@ export function ChatUnreadProvider({ children }) {
 
   useEffect(() => {
     if (!agentName) return;
+    if (!messagesLoaded) return;
+
+    // First load: existing history is the baseline, not new unread messages
+    // (otherwise every page load shows up to 400 historical messages as unread).
+    if (!baselineDoneRef.current) {
+      baselineDoneRef.current = true;
+      for (const msg of allMessages) seenIdsRef.current.add(msg.id);
+      return;
+    }
 
     for (const msg of allMessages) {
       if (seenIdsRef.current.has(msg.id)) continue;
@@ -88,7 +99,7 @@ export function ChatUnreadProvider({ children }) {
         });
       }
     }
-  }, [allMessages, open, agentName]);
+  }, [allMessages, open, agentName, messagesLoaded]);
 
   const clearGeneralUnread = useCallback(() => {
     setUnreadGeneralCount(0);

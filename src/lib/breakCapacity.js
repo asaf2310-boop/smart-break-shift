@@ -150,7 +150,35 @@ export async function createBreakRegistration(dataClient, payload, options = {})
     }
   }
 
-  return dataClient.entities.BreakRegistration.create(normalizedPayload);
+  const created = await dataClient.entities.BreakRegistration.create(normalizedPayload);
+
+  // Check-then-insert is racy (two agents clicking the same slot at once can both
+  // pass the capacity trigger under READ COMMITTED). Re-read the slot and, if it is
+  // now over capacity and our row is not among the earliest `maxPerSlot`, roll back.
+  if (created?.id) {
+    try {
+      const after = await dataClient.entities.BreakRegistration.filter({ date });
+      const slotRows = after
+        .filter((r) => r.time_slot === time_slot && r.break_type === break_type)
+        .sort(
+          (a, b) =>
+            String(a.created_at || "").localeCompare(String(b.created_at || "")) ||
+            String(a.id).localeCompare(String(b.id))
+        );
+      const limits = getBreakLimits(settingsList[0] || null);
+      const maxPerSlot = limits[break_type] ?? DEFAULT_SHORT_MAX_PER_SLOT;
+      const position = slotRows.findIndex((r) => String(r.id) === String(created.id));
+      if (slotRows.length > maxPerSlot && position >= maxPerSlot) {
+        await dataClient.entities.BreakRegistration.delete(created.id).catch(() => {});
+        throw new BreakRegistrationError("SLOT_FULL", "המשבצת מלאה — אין מקום נוסף");
+      }
+    } catch (error) {
+      if (error instanceof BreakRegistrationError) throw error;
+      // Verification is best-effort; the row was created successfully.
+    }
+  }
+
+  return created;
 }
 
 /** מחיקת הרשמה — בלוח מנהל (Supabase) דרך service role; נציג מוחק את שלו ישירות */

@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { getSupabaseAdmin, getSupabaseUrl } from "../knowledge/supabaseAdmin.js";
 import { agentHasModule } from "./agentModuleAccess.js";
@@ -8,6 +9,11 @@ function getSupabaseAnonKey() {
 
 function normalizeEmail(email) {
   return String(email || "").trim().toLowerCase();
+}
+
+/** Escape LIKE/ILIKE wildcards so user input is matched literally. */
+function escapeLikePattern(value) {
+  return String(value || "").replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
 
 function mapAgentRow(row) {
@@ -45,7 +51,7 @@ export async function getAgentByEmail(email) {
   const { data, error } = await supabase
     .from("agents")
     .select(AGENT_AUTH_COLUMNS)
-    .ilike("email", normalized)
+    .ilike("email", escapeLikePattern(normalized))
     .maybeSingle();
 
   if (error) {
@@ -265,16 +271,23 @@ export async function verifyBearerAgent(req) {
 
   let agent = await getAgentByAuthUserId(data.user.id);
   if (!agent && data.user.email) {
-    agent = await getAgentByEmail(data.user.email);
-    if (agent?.id && agent.authUserId !== data.user.id) {
+    // Email fallback: only for agents not yet linked to an Auth user, and only when
+    // the Auth user's email is confirmed. Never re-link an agent that already
+    // belongs to a different Auth user (account takeover via email collision).
+    const emailConfirmed = Boolean(data.user.email_confirmed_at || data.user.confirmed_at);
+    const byEmail = emailConfirmed ? await getAgentByEmail(data.user.email) : null;
+    if (byEmail?.id && !byEmail.authUserId) {
       const linkAdmin = getSupabaseAdmin();
       if (linkAdmin) {
         await linkAdmin
           .from("agents")
           .update({ auth_user_id: data.user.id })
-          .eq("id", agent.id);
-        agent = { ...agent, authUserId: data.user.id };
+          .eq("id", byEmail.id)
+          .is("auth_user_id", null);
+        agent = { ...byEmail, authUserId: data.user.id };
       }
+    } else if (byEmail?.id && byEmail.authUserId === data.user.id) {
+      agent = byEmail;
     }
   }
   if (!agent || !agent.active || agent.blocked) return null;
@@ -286,7 +299,12 @@ export async function verifyBearerAgent(req) {
 export function verifyAdminPin(body) {
   const configured = String(process.env.ADMIN_PIN || "").trim();
   if (!configured) return true;
-  return String(body?.adminPin || "").trim() === configured;
+  const provided = String(body?.adminPin || "").trim();
+  if (!provided) return false;
+  // Constant-time compare (hash first so lengths always match).
+  const a = createHash("sha256").update(provided).digest();
+  const b = createHash("sha256").update(configured).digest();
+  return timingSafeEqual(a, b);
 }
 
 /**

@@ -359,8 +359,31 @@ export async function handleGuestFlowChoice(sessionId, optionId, { onTypingChang
  * Main flow executor — runs auto-advancing steps until wait or complete.
  * When flow.enabled is false, this is a no-op (legacy phase messages apply).
  */
-export async function runGuestBotFlow(sessionId, { onTypingChange, signal } = {}) {
+/**
+ * One active flow runner per session (latest wins). Prevents two concurrent runners
+ * (e.g. quick-reply click + hook effect re-run on store change) from delivering the
+ * same step message twice.
+ */
+const activeFlowRuns = new Map();
+
+export async function runGuestBotFlow(sessionId, { onTypingChange, signal: outerSignal } = {}) {
   if (!isCustomerChatBotFlowEnabled()) return;
+
+  const runToken = {};
+  activeFlowRuns.set(sessionId, runToken);
+  const signal = {
+    get aborted() {
+      return Boolean(outerSignal?.aborted) || activeFlowRuns.get(sessionId) !== runToken;
+    },
+  };
+  try {
+    await runGuestBotFlowInner(sessionId, { onTypingChange, signal });
+  } finally {
+    if (activeFlowRuns.get(sessionId) === runToken) activeFlowRuns.delete(sessionId);
+  }
+}
+
+async function runGuestBotFlowInner(sessionId, { onTypingChange, signal }) {
 
   const flow = getCustomerChatBotFlow();
   if (!flow.entryStepId || !flow.steps.length) return;
@@ -415,9 +438,14 @@ export async function runGuestBotFlow(sessionId, { onTypingChange, signal } = {}
           if (body) {
             const ok = await deliverSingleMessage(sessionId, body, { onTypingChange, signal });
             if (!ok) return;
+            // Mark before the pause — otherwise a re-run started by the store change
+            // would see the step as pending and deliver the same message again.
+            state = setSessionState(sessionId, markExecuted(sessionId, step.id, state));
             await sleep(400);
+            if (signal?.aborted) return;
+          } else {
+            state = setSessionState(sessionId, markExecuted(sessionId, step.id, state));
           }
-          state = setSessionState(sessionId, markExecuted(sessionId, step.id, state));
         }
         state = setSessionState(sessionId, {
           currentStepId: step.nextStepId,
@@ -437,11 +465,15 @@ export async function runGuestBotFlow(sessionId, { onTypingChange, signal } = {}
         }
 
         if (isTextInputMode(step)) {
+          // Re-entering a step that is already waiting (flow resumed on a store change)
+          // must not reset the retry counter, or maxRetries is never reached.
+          const alreadyWaiting =
+            state?.phase === FLOW_PHASE.waiting_text_input && state?.pendingTextInputStepId === step.id;
           setSessionState(sessionId, {
             phase: FLOW_PHASE.waiting_text_input,
             pendingTextInputStepId: step.id,
             currentStepId: step.id,
-            retryCount: 0,
+            retryCount: alreadyWaiting ? state.retryCount || 0 : 0,
             stepHistory: pushStepHistory(state, step.id),
           });
           return;

@@ -34,7 +34,6 @@ export default async function handler(req, res) {
       hasUsername: Boolean(userName),
       hasApiToken: Boolean(apiToken),
       hasSender: Boolean(sender),
-      senderPreview: sender ? sender.slice(0, 4) : null,
       hint: !configured
         ? "הגדירו INFORU_USERNAME, INFORU_API_TOKEN, INFORU_SENDER ב-Vercel ו-VITE_SCHEDULE_SMS_WEBHOOK=/api/send-schedule-sms"
         : "מוכן לשליחה דרך POST /api/send-schedule-sms",

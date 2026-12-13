@@ -1,6 +1,6 @@
 /** Persist PDF page thumbnails and uploaded images with OCR + embeddings. */
 
-import { getSupabaseAdmin } from "./supabaseAdmin.js";
+import { applyTenantOrFilter, getSupabaseAdmin } from "./supabaseAdmin.js";
 import { ocrImage, isOcrConfigured } from "./ocrService.js";
 import { embedTexts } from "./embeddingService.js";
 import { formatAssistantBidiText } from "./assistantBidi.js";
@@ -201,9 +201,7 @@ export async function fetchImagesForChunks(chunkRefs, { tenantId = null, limit =
       .eq("page_number", ref.pageNumber)
       .limit(1);
 
-    if (tenantId) {
-      query = query.or(`tenant_id.is.null,tenant_id.eq.${tenantId}`);
-    }
+    query = applyTenantOrFilter(query, tenantId);
 
     const { data } = await query.maybeSingle();
     let row = data;

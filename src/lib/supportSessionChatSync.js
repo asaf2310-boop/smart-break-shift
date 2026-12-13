@@ -112,7 +112,10 @@ export function subscribeCloudSessionChat(sessionId, onMessage) {
     return () => {};
   }
   const channel = supabase
-    .channel(`support-session-chat-${sessionId}`)
+    // Unique topic per subscriber: realtime-js returns an *existing* channel for a reused
+    // topic, so a second subscriber would throw on .on() after subscribe(), and the first
+    // unsubscribe would tear down the other's channel (also hit by StrictMode remounts).
+    .channel(`support-session-chat-${sessionId}-${Math.random().toString(36).slice(2, 10)}`)
     .on(
       "postgres_changes",
       {

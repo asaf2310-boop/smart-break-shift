@@ -9,6 +9,7 @@ import {
   HOLIDAY_EVE_DATES,
   WEEKDAY_LABELS,
   getWeekDays,
+  getWeekStart,
   getWeekStartIsrael,
   getAgentConstraintsWeekStart,
   getTodayIsraelDate,
@@ -39,7 +40,9 @@ const SHIFTS = [
 export default function AdminShifts() {
   const [selectedDate, setSelectedDate] = useState(() => getTodayIsraelDate());
   const [activeTab, setActiveTab] = useState("current"); // "current" | "next"
-  const weekStart = getWeekStartIsrael(selectedDate);
+  // selectedDate is already a local-midnight Date for an Israel calendar day;
+  // re-zoning it (getWeekStartIsrael) shifts a day back in browsers east of Israel.
+  const weekStart = getWeekStart(selectedDate);
   const calendarWeekStart = getWeekStartIsrael();
   const adminWeekOffset =
     Math.round((weekStart.getTime() - calendarWeekStart.getTime()) / (7 * 24 * 60 * 60 * 1000));
@@ -82,7 +85,11 @@ export default function AdminShifts() {
           <input
             type="date"
             value={format(selectedDate, "yyyy-MM-dd")}
-            onChange={(e) => setSelectedDate(parseDateStrLocal(e.target.value))}
+            onChange={(e) => {
+              // Clearing the native date input yields "" → Invalid Date → format() throws.
+              const next = parseDateStrLocal(e.target.value);
+              if (e.target.value && !Number.isNaN(next.getTime())) setSelectedDate(next);
+            }}
             className="text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl px-4 py-2 shadow-sm outline-none focus:border-indigo-400"
           />
           <button onClick={() => setSelectedDate(d => addDays(d, 7))} className="w-9 h-9 rounded-xl bg-white border border-slate-200 hover:border-indigo-300 flex items-center justify-center transition-all shadow-sm">

@@ -72,11 +72,34 @@ function json(res, status, body, req) {
   res.end(JSON.stringify(body));
 }
 
+const MAX_BODY_BYTES = 1024 * 1024;
+const MAX_HTML_CHARS = 200_000;
+const MAX_TEXT_CHARS = 100_000;
+
+function maskEmailForLog(email) {
+  const [local, domain] = String(email || "").split("@");
+  if (!domain) return "***";
+  return `${String(local || "").slice(0, 2)}***@${domain}`;
+}
+
 function readJsonBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
-    req.on("data", (chunk) => chunks.push(chunk));
+    let total = 0;
+    let aborted = false;
+    req.on("data", (chunk) => {
+      if (aborted) return;
+      total += chunk.length;
+      if (total > MAX_BODY_BYTES) {
+        aborted = true;
+        chunks.length = 0;
+        reject(new Error("body_too_large"));
+        return;
+      }
+      chunks.push(chunk);
+    });
     req.on("end", () => {
+      if (aborted) return;
       try {
         const raw = Buffer.concat(chunks).toString("utf8");
         resolve(raw ? JSON.parse(raw) : {});
@@ -211,6 +234,12 @@ export default async function handler(req, res) {
   if (!html && !text) {
     return json(res, 400, { error: "missing_body" }, req);
   }
+  if (html.length > MAX_HTML_CHARS || (text && text.length > MAX_TEXT_CHARS)) {
+    return json(res, 413, { error: "body_too_large", message: "תוכן המייל ארוך מדי" }, req);
+  }
+  if (/[\r\n]/.test(subject)) {
+    return json(res, 400, { error: "invalid_subject" }, req);
+  }
 
   const payload = {
     from,
@@ -239,7 +268,7 @@ export default async function handler(req, res) {
         resendStatus === 403 &&
         /testing emails|verify a domain|resend\.dev/i.test(String(message));
       console.error("[send-email] Resend rejected", {
-        to,
+        to: maskEmailForLog(to),
         from,
         resendStatus,
         resendName,
@@ -260,17 +289,19 @@ export default async function handler(req, res) {
     }
     await recordRateLimitHybrid(rateCheck.entry);
     console.info("[send-email] accepted by Resend", {
-      to,
+      to: maskEmailForLog(to),
+      actorAgentId: agentAuth.agent.id,
       id: data.id || null,
     });
     return json(res, 200, { ok: true, id: data.id || null }, req);
   } catch (err) {
+    console.error("[send-email] network error", err?.message || err);
     return json(
       res,
       502,
       {
         error: "send_failed",
-        message: err?.message || "שגיאת רשת בשליחת המייל",
+        message: "שגיאת רשת בשליחת המייל",
       },
       req
     );

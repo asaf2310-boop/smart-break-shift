@@ -113,11 +113,6 @@ export default function VacationRequestPanel({
       ]);
       return { snapshots };
     },
-    onError: (_err, _vars, context) => {
-      context?.snapshots?.forEach(([key, data]) => {
-        queryClient.setQueryData(key, data);
-      });
-    },
     onSuccess: (created) => {
       invalidateVacationQueries();
       setNote("");
@@ -130,7 +125,13 @@ export default function VacationRequestPanel({
             : `${created.length} ימים — ממתין לאישור מנהל`,
       });
     },
-    onError: () => {
+    // Single onError: a duplicate key previously overrode the optimistic rollback.
+    onError: (_err, _vars, context) => {
+      context?.snapshots?.forEach(([key, data]) => {
+        queryClient.setQueryData(key, data);
+      });
+      // Some days may have been saved before the failure — resync from server.
+      invalidateVacationQueries();
       toast({
         title: "שגיאה בשליחת בקשה",
         description: "לא הצלחנו לשמור — נסה שוב",
@@ -144,6 +145,14 @@ export default function VacationRequestPanel({
     onSuccess: () => {
       invalidateVacationQueries();
       toast({ title: "הבקשה בוטלה" });
+    },
+    onError: () => {
+      invalidateVacationQueries();
+      toast({
+        title: "שגיאה",
+        description: "לא הצלחנו לבטל את הבקשה — נסה שוב",
+        variant: "destructive",
+      });
     },
   });
 

@@ -51,6 +51,9 @@ const writeCachedBreakDay = (dateStr, data) => {
   }
 };
 
+/** Subtitle reflects admin-configured capacity (was hard-coded to one agent). */
+const formatSlotCapacity = (n) => (n === 1 ? "נציג אחד" : `${n} נציגים`);
+
 export default function BreakScheduler() {
   const [agentName, setAgentName] = useState(() => getStoredAgentName());
   const [showNotice, setShowNotice] = useState(false);
@@ -343,7 +346,7 @@ export default function BreakScheduler() {
           <BreakSection
             type="short"
             title="הפסקת 10 דקות"
-            subtitle="10:00 – 12:00 · מקסימום נציג אחד למשבצת"
+            subtitle={`10:00 – 12:00 · מקסימום ${formatSlotCapacity(breakLimits.short)} למשבצת`}
             slots={SHORT_BREAK_SLOTS}
             registrations={shortRegs}
             onRegister={handleRegister("short")}
@@ -359,7 +362,7 @@ export default function BreakScheduler() {
           <BreakSection
             type="lunch"
             title="הפסקת צהריים"
-            subtitle={`12:30 – 15:30 · חצי שעה · מקסימום ${breakLimits.lunch} נציג${breakLimits.lunch > 1 ? "ים" : ""} למשבצת`}
+            subtitle={`12:30 – 15:30 · חצי שעה · מקסימום ${formatSlotCapacity(breakLimits.lunch)} למשבצת`}
             slots={LUNCH_BREAK_SLOTS}
             registrations={lunchRegs}
             onRegister={handleRegister("lunch")}

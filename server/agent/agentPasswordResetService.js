@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import {
   adminUpdateAgentPassword,
   getAgentByEmail,
@@ -17,7 +18,8 @@ const GENERIC_RESET_OK_MSG =
 const PASSWORD_MIN_LENGTH = 12;
 
 export function generateTemporaryPassword() {
-  return `${Math.floor(100000 + Math.random() * 900000)}${Math.floor(100000 + Math.random() * 900000)}`;
+  // CSPRNG — Math.random() is predictable and must not be used for credentials.
+  return `${randomInt(100000, 1000000)}${randomInt(100000, 1000000)}`;
 }
 
 export function buildTemporaryPasswordSmsMessage(tempPassword) {

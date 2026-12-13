@@ -1,16 +1,18 @@
 /** Knowledge gaps and agent feedback persistence. */
 
-import { getSupabaseAdmin } from "./supabaseAdmin.js";
+import { applyTenantOrFilter, getSupabaseAdmin, sanitizeTenantId } from "./supabaseAdmin.js";
+
+const MAX_QUESTION_CHARS = 4000;
 
 export async function logKnowledgeGap({ question, tenantId, confidence, retrievalMethod }) {
   const supabase = getSupabaseAdmin();
   if (!supabase) return { ok: false, error: "supabase_not_configured" };
 
   const row = {
-    tenant_id: tenantId ?? null,
-    question: String(question || "").trim(),
+    tenant_id: sanitizeTenantId(tenantId),
+    question: String(question || "").trim().slice(0, MAX_QUESTION_CHARS),
     confidence: confidence ?? null,
-    retrieval_method: retrievalMethod || "hybrid",
+    retrieval_method: String(retrievalMethod || "hybrid").slice(0, 64),
     status: "open",
     updated_at: new Date().toISOString(),
   };
@@ -34,8 +36,8 @@ export async function submitKnowledgeFeedback({
   if (!supabase) return { ok: false, error: "supabase_not_configured" };
 
   const row = {
-    tenant_id: tenantId ?? null,
-    question: String(question || "").trim(),
+    tenant_id: sanitizeTenantId(tenantId),
+    question: String(question || "").trim().slice(0, MAX_QUESTION_CHARS),
     answer: answer ? String(answer).slice(0, 8000) : null,
     helpful: helpful === true,
     confidence: confidence ?? null,
@@ -70,7 +72,7 @@ export async function listKnowledgeGaps({ status = null, tenantId = null, limit 
     .limit(Math.min(limit, 200));
 
   if (status) query = query.eq("status", status);
-  if (tenantId) query = query.or(`tenant_id.is.null,tenant_id.eq.${tenantId}`);
+  query = applyTenantOrFilter(query, tenantId);
 
   const { data, error } = await query;
   if (error) return { gaps: [], error: error.message };

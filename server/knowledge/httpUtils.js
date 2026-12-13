@@ -63,6 +63,9 @@ export function json(res, status, body, req) {
   res.end(JSON.stringify(body));
 }
 
+/** Hard cap for streamed JSON bodies (Vercel itself caps request bodies at ~4.5MB). */
+export const MAX_JSON_BODY_BYTES = 6 * 1024 * 1024;
+
 export function readJsonBody(req) {
   if (req.body !== undefined && req.body !== null) {
     if (typeof req.body === "string") {
@@ -79,8 +82,21 @@ export function readJsonBody(req) {
 
   return new Promise((resolve, reject) => {
     const chunks = [];
-    req.on("data", (chunk) => chunks.push(chunk));
+    let total = 0;
+    let aborted = false;
+    req.on("data", (chunk) => {
+      if (aborted) return;
+      total += chunk.length;
+      if (total > MAX_JSON_BODY_BYTES) {
+        aborted = true;
+        chunks.length = 0;
+        reject(new Error("body_too_large"));
+        return;
+      }
+      chunks.push(chunk);
+    });
     req.on("end", () => {
+      if (aborted) return;
       try {
         const raw = Buffer.concat(chunks).toString("utf8");
         resolve(raw ? JSON.parse(raw) : {});

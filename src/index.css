@@ -1734,6 +1734,16 @@ body,
 }
 
 @layer utilities {
+  /* Phones: single-row, horizontally scrollable top nav (no wrap over content). */
+  .app-nav-scroll {
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+  }
+  .app-nav-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
   .pt-app-nav {
     padding-top: calc(var(--app-top-chrome) + env(safe-area-inset-top, 0px));
   }
@@ -2656,5 +2666,17 @@ html.app-hyp-demo .customer-chat-bubble--staff {
   .training-timeline-footer__divider {
     width: 100%;
     height: 1px;
+  }
+}
+
+/* Accessibility: honour the OS "reduce motion" setting for all decorative animation. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

@@ -24,9 +24,20 @@ export function getRateLimitKey(req, userId) {
   return `ip:${getClientIp(req)}`;
 }
 
+const MEMORY_STORE_PRUNE_THRESHOLD = 5000;
+
+/** Drop expired windows so spoofed/rotating keys cannot grow the Map without bound. */
+function pruneExpired(store, now) {
+  if (store.size < MEMORY_STORE_PRUNE_THRESHOLD) return;
+  for (const [k, entry] of store.entries()) {
+    if (!entry || now >= entry.resetAt) store.delete(k);
+  }
+}
+
 export function checkRateLimit(store, key, max, windowMs = DEFAULT_WINDOW_MS) {
   const rateKey = String(key || "").trim() || "unknown";
   const now = Date.now();
+  pruneExpired(store, now);
   let entry = store.get(rateKey);
   if (!entry || now >= entry.resetAt) {
     entry = { count: 0, resetAt: now + windowMs };

@@ -25,3 +25,27 @@ export function getSupabaseAdmin() {
   });
   return adminClient;
 }
+
+const SAFE_TENANT_ID_RE = /^[A-Za-z0-9_.-]{1,64}$/;
+
+/**
+ * Normalize a client-supplied tenant id. Returns null when empty or when it
+ * contains characters that could alter a PostgREST filter expression
+ * (commas, parentheses, dots-operators, quotes …).
+ */
+export function sanitizeTenantId(value) {
+  if (value === undefined || value === null) return null;
+  const id = String(value).trim();
+  if (!id) return null;
+  return SAFE_TENANT_ID_RE.test(id) ? id : null;
+}
+
+/**
+ * Apply "tenant_id is null OR tenant_id = <tenantId>" safely.
+ * Never interpolates unvalidated input into `.or()` (PostgREST filter injection).
+ */
+export function applyTenantOrFilter(query, tenantId) {
+  const safe = sanitizeTenantId(tenantId);
+  if (!safe) return query;
+  return query.or(`tenant_id.is.null,tenant_id.eq."${safe}"`);
+}

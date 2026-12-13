@@ -225,10 +225,12 @@ export async function updateManagedAgentModules(id, modules) {
 
   if (demoModeEnabled) {
     const u = updateDemoAppUser(id, { modules: stored });
+    notifyAgentUsersChanged();
     return mapDemoRow(u);
   }
 
   const row = await dataClient.entities.Agent.update(id, { modules: stored });
+  notifyAgentUsersChanged();
   auditAdminAgentChange(id, "modules", { modules: stored });
   return mapSupabaseRow(row);
 }

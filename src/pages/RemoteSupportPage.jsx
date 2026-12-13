@@ -29,7 +29,6 @@ import {
   syncScreenShareSessionToCloud,
 } from "@/lib/supportSessionsSync";
 import { hypHeaderIconClass, m3PageClass } from "@/lib/hypPage";
-import { cn } from "@/lib/utils";
 
 function formatWhen(iso) {
   if (!iso) return "—";

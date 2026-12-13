@@ -101,10 +101,13 @@ export default async function handler(req, res) {
         if (supabase) {
           const { error } = await supabase.from("knowledge_documents").select("id").limit(1);
           dbOk = !error;
-          dbError = error?.message || null;
+          // Public health probe — do not echo raw DB error text.
+          dbError = error ? "db_probe_failed" : null;
+          if (error) console.warn("[knowledge-upload] health db probe", error.message);
         }
       } catch (err) {
-        dbError = err?.message || "db_probe_failed";
+        console.warn("[knowledge-upload] health db probe threw", err?.message || err);
+        dbError = "db_probe_failed";
       }
       return json(
         res,
@@ -114,7 +117,7 @@ export default async function handler(req, res) {
           pgvector: isPgVectorConfigured(),
           db: dbOk,
           dbError,
-          supabaseUrl: getSupabaseUrl() ? `${getSupabaseUrl().slice(0, 28)}…` : null,
+          supabaseUrl: getSupabaseUrl() ? "configured" : null,
         },
         req,
       );

@@ -1082,16 +1082,21 @@ export default async function handler(req, res) {
       return json(res, 400, { error: "invalid_change_type" }, req);
     }
 
-    const metadata =
+    let metadata =
       body.metadata && typeof body.metadata === "object" && !Array.isArray(body.metadata)
         ? body.metadata
         : {};
+    try {
+      if (JSON.stringify(metadata).length > 8000) metadata = { truncated: true };
+    } catch {
+      metadata = {};
+    }
     void logSecurityEvent({
       action: auditAction,
       actorAgentId: auth.agent.id,
       resourceType: changeType === "crm_routing" ? "crm_routing_rule" : "agent",
       resourceId: agentId,
-      metadata: { changeType, ...metadata },
+      metadata: { ...metadata, changeType },
       req,
     });
     return json(res, 200, { ok: true }, req);

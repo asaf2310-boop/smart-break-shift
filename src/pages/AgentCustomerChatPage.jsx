@@ -43,6 +43,12 @@ function formatTime(iso) {
   }
 }
 
+/** Guest attachments are data:image URLs (FileReader) — never render other schemes. */
+function isSafeChatImageUrl(url) {
+  if (typeof url !== "string" || !url) return false;
+  return /^data:image\/(png|jpe?g|gif|webp|bmp);/i.test(url) || /^https:\/\//i.test(url);
+}
+
 function SessionListItem({ session, active, onSelect, action }) {
   return (
     <div
@@ -80,18 +86,27 @@ export default function AgentCustomerChatPage() {
   const bottomRef = useRef(null);
 
   const refresh = useCallback(async () => {
-    if (isAutoAssignMode()) {
-      await tryAutoAssignAllWaiting();
+    // Called fire-and-forget from store subscriptions — never let it reject unhandled.
+    try {
+      if (isAutoAssignMode()) {
+        await tryAutoAssignAllWaiting();
+      }
+    } catch (err) {
+      console.warn("[customer-chat] auto-assign failed", err);
     }
     setWaiting(listWaitingSessions());
     setActiveMine(listActiveSessions({ agentName }));
-    setAvailableAgents(await listAvailableAgents());
     setAutoAssign(isAutoAssignMode());
-    const chatEntities = getChatEntities();
-    if (chatEntities && agentName) {
-      const rows = await chatEntities.ChatPresence.filter({ agent_name: agentName });
-      const row = rows[0];
-      if (row?.status) setAgentStatusState(resolveAgentStatus(row).key);
+    try {
+      setAvailableAgents(await listAvailableAgents());
+      const chatEntities = getChatEntities();
+      if (chatEntities && agentName) {
+        const rows = await chatEntities.ChatPresence.filter({ agent_name: agentName });
+        const row = rows?.[0];
+        if (row?.status) setAgentStatusState(resolveAgentStatus(row).key);
+      }
+    } catch (err) {
+      console.warn("[customer-chat] presence refresh failed", err);
     }
   }, [agentName]);
 
@@ -310,7 +325,14 @@ export default function AgentCustomerChatPage() {
                             : "customer-chat-bubble--guest rounded-bl-md"
                         }`}
                       >
-                        <p className="whitespace-pre-wrap break-words">{msg.body}</p>
+                        {msg.body ? <p className="whitespace-pre-wrap break-words">{msg.body}</p> : null}
+                        {isSafeChatImageUrl(msg.image_url) && (
+                          <img
+                            src={msg.image_url}
+                            alt="תמונה מצורפת"
+                            className="mt-2 max-w-full rounded-lg max-h-48 object-contain"
+                          />
+                        )}
                         <p className="customer-chat-bubble__time">{formatTime(msg.created_at)}</p>
                       </div>
                     </div>

@@ -14,6 +14,7 @@ import {
 
 const INFORU_SMS_URL = "https://api.inforu.co.il/SendMessageXml.ashx";
 const RATE_LIMIT_MAX = 120;
+const MAX_SMS_MESSAGE_CHARS = 2000;
 const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
 const rateByKey = new Map();
 
@@ -211,6 +212,9 @@ export default async function handler(req, res) {
   }
   if (!message) {
     return json(res, 400, { error: "missing_message", message: "חסר תוכן הודעה" }, req);
+  }
+  if (message.length > MAX_SMS_MESSAGE_CHARS) {
+    return json(res, 400, { error: "message_too_long", message: "ההודעה ארוכה מדי" }, req);
   }
 
   try {

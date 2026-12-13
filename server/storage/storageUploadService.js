@@ -297,7 +297,9 @@ export async function handleSupportFileSignedUrl(req, body) {
 export async function handleRecordingUpload(req, body) {
   const sessionId = String(body.sessionId || "").trim();
   const storagePath = String(body.storagePath || "").trim();
-  const mimeType = String(body.mimeType || "video/webm").trim();
+  // Path is enforced to *.webm — never trust a client content-type (e.g. text/html)
+  // that would be served back from storage via signed URLs.
+  const mimeType = "video/webm";
   const fileBase64 = String(body.fileBase64 || "").trim();
 
   const authz = await authorizeStorageAccess({

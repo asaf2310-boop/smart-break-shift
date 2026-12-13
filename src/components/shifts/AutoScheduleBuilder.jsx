@@ -403,47 +403,59 @@ export default function AutoScheduleBuilder({ weekStart }) {
       return;
     }
     setSaving(true);
+    try {
+      // assignments values are arrays of agent names
+      // holiday_eve is saved as "morning" shift_type in DB
+      const records = Object.entries(assignments)
+        .flatMap(([key, agents]) => {
+          const [dateStr, shiftType] = key.split("|");
+          const dbShiftType = shiftType === "holiday_eve" ? "morning" : shiftType;
+          return (agents || []).map(agent => ({ agent_name: agent, shift_type: dbShiftType, date: dateStr }));
+        });
 
-    // assignments values are arrays of agent names
-    // holiday_eve is saved as "morning" shift_type in DB
-    const records = Object.entries(assignments)
-      .flatMap(([key, agents]) => {
-        const [dateStr, shiftType] = key.split("|");
-        const dbShiftType = shiftType === "holiday_eve" ? "morning" : shiftType;
-        return (agents || []).map(agent => ({ agent_name: agent, shift_type: dbShiftType, date: dateStr }));
+      // Create the new week first, then remove the previous rows — if creation fails
+      // the published schedule is left intact instead of being wiped.
+      const allWeekRegs = await Promise.all(
+        weekDays.map(d => dataClient.entities.ShiftRegistration.filter({ date: format(d, "yyyy-MM-dd") }))
+      ).then(r => r.flat());
+
+      let savedRecords = [];
+      if (records.length > 0) {
+        savedRecords = await dataClient.entities.ShiftRegistration.bulkCreate(records);
+      }
+      await Promise.all(allWeekRegs.map(r => dataClient.entities.ShiftRegistration.delete(r.id)));
+
+      await queryClient.invalidateQueries({ queryKey: ["shift-registrations-builder"] });
+      await refreshScheduleQueriesAfterPublish(queryClient, {
+        dateFrom,
+        dateTo,
+        records: savedRecords.length ? savedRecords : records,
       });
 
-    // Fetch & delete existing registrations for this week
-    const allWeekRegs = await Promise.all(
-      weekDays.map(d => dataClient.entities.ShiftRegistration.filter({ date: format(d, "yyyy-MM-dd") }))
-    ).then(r => r.flat());
-    await Promise.all(allWeekRegs.map(r => dataClient.entities.ShiftRegistration.delete(r.id)));
+      setLastPublishedRecords(records);
 
-    let savedRecords = [];
-    if (records.length > 0) {
-      savedRecords = await dataClient.entities.ShiftRegistration.bulkCreate(records);
-    }
+      if (sendSmsOnPublish) {
+        const smsResult = await sendScheduleSmsNotifications({ records, enabled: true });
+        toastScheduleSmsResult(toast, smsResult, {
+          simulatedTitle: (count) => `SMS דמו: ${count} הודעות`,
+          successTitle: (count) => `נשלחו ${count} SMS`,
+          emptyTitle: "השיבוץ פורסם · SMS לא נשלח",
+        });
+      }
 
-    await queryClient.invalidateQueries({ queryKey: ["shift-registrations-builder"] });
-    await refreshScheduleQueriesAfterPublish(queryClient, {
-      dateFrom,
-      dateTo,
-      records: savedRecords.length ? savedRecords : records,
-    });
-
-    setLastPublishedRecords(records);
-
-    if (sendSmsOnPublish) {
-      const smsResult = await sendScheduleSmsNotifications({ records, enabled: true });
-      toastScheduleSmsResult(toast, smsResult, {
-        simulatedTitle: (count) => `SMS דמו: ${count} הודעות`,
-        successTitle: (count) => `נשלחו ${count} SMS`,
-        emptyTitle: "השיבוץ פורסם · SMS לא נשלח",
+      setSaved(true);
+    } catch (err) {
+      console.error("[schedule] save failed", err);
+      toast({
+        title: "שגיאה בשמירת השיבוץ",
+        description: "לא הצלחנו לשמור את השיבוץ — נסה/י שוב",
+        variant: "destructive",
       });
+      queryClient.invalidateQueries({ queryKey: ["shift-registrations-builder"] });
+      queryClient.invalidateQueries({ queryKey: ["shift-registrations"] });
+    } finally {
+      setSaving(false);
     }
-
-    setSaving(false);
-    setSaved(true);
   };
 
   const handleResendSms = async () => {

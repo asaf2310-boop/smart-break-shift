@@ -39,11 +39,11 @@ export default function WeeklySchedulePanel({
         highlighted ? "border-2 border-indigo-300 ring-2 ring-indigo-100" : "border-slate-200"
       }`}
     >
-      <motion.div className={`px-6 py-4 bg-gradient-to-l ${headerGradient} to-transparent border-b border-slate-100 flex items-center gap-4`}>
+      <motion.div className={`px-6 py-4 bg-gradient-to-l ${headerGradient} to-transparent border-b border-slate-100 flex flex-wrap items-center gap-x-4 gap-y-2`}>
         <motion.div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${iconGradient} flex items-center justify-center shadow`}>
           <CalendarDays className="w-5 h-5 text-white" />
         </motion.div>
-        <div className="flex-1">
+        <div className="flex-1 min-w-[11rem]">
           <h2 className="font-bold text-slate-800">{title}</h2>
           <p className="text-xs text-slate-500 mt-0.5">טווח תאריכים (א׳–ה׳)</p>
           <p className={`text-base sm:text-lg font-extrabold tracking-tight ${weekLabelClass}`}>

@@ -1,6 +1,7 @@
 #env
 .env
 .env.*
+!.env.apk
 
 # Logs
 /logs
@@ -29,3 +30,4 @@ dist-ssr
 
 .env
 .vite
+/release

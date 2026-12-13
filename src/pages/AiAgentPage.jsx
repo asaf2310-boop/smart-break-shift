@@ -6,10 +6,29 @@ import HypPageLayout from "@/components/hyp/HypPageLayout";
 import { getAgentBearerHeaders } from "@/lib/agentAuthClient";
 import { hypHeaderIconClass } from "@/lib/hypPage";
 import { cn } from "@/lib/utils";
+import { demoModeEnabled } from "@/api/demoMode";
 import {
   friendlyOpenAiErrorMessage,
   messageFromOpenAiJsonString,
 } from "@/lib/openaiErrorMessages";
+
+/** Demo builds (web demo / APK) have no AI backend — answer from canned examples. */
+function demoAgentReply(text) {
+  const q = String(text || "");
+  if (/תור|פגיש|היום/.test(q)) {
+    return "בסביבת הדמו: היום מתוכננים 6 תורים — 4 אושרו, 1 ממתין לאישור ו-1 בוטל. התור הקרוב: 10:30, לקוח \"דנה לוי\", שירות \"התקנת מסוף\".";
+  }
+  if (/כרטיס|תקל|פני/.test(q)) {
+    return "בסביבת הדמו: יש 3 כרטיסים פתוחים — 2 בעדיפות רגילה ו-1 דחוף (\"מסוף לא מתחבר\", נפתח לפני שעתיים). רוצים שאפרט לפי נציג מטפל?";
+  }
+  if (/לקוח|לקוחות/.test(q)) {
+    return "בסביבת הדמו: רשומים 128 לקוחות פעילים, מתוכם 9 הצטרפו החודש. אפשר לשאול על לקוח מסוים לפי שם או טלפון.";
+  }
+  if (/שירות|מחיר/.test(q)) {
+    return "בסביבת הדמו: קיימים 5 שירותים — התקנת מסוף, הדרכה, תמיכה טכנית, החלפת ציוד ושדרוג חבילה.";
+  }
+  return "זוהי סביבת דמו — הסוכן מחובר לנתוני העסק רק בגרסה המלאה. נסו לשאול למשל: \"כמה תורים יש היום?\" או \"אילו כרטיסים פתוחים?\"";
+}
 
 function formatAgentApiError(res, data) {
   const friendly = friendlyOpenAiErrorMessage(data);
@@ -74,6 +93,14 @@ export default function AiAgentPage() {
     setMessages((prev) => [...prev, userMsg]);
     setLoading(true);
     scrollToBottom();
+
+    if (demoModeEnabled) {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+      setMessages((prev) => [...prev, { role: "assistant", content: demoAgentReply(text) }]);
+      setLoading(false);
+      scrollToBottom();
+      return;
+    }
 
     try {
       const headers = await getAgentBearerHeaders({ "Content-Type": "application/json" });

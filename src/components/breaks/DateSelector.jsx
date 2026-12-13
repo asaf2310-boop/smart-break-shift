@@ -41,7 +41,8 @@ export default function DateSelector({
 
   return (
     <div className="flex items-center gap-2">
-      <button onClick={() => goTo(1)} className={navBtn}>
+      {/* RTL: right arrow = previous day (matches AdminShifts week navigator) */}
+      <button onClick={() => goTo(-1)} className={navBtn} aria-label="יום קודם">
         <ChevronRight className="w-4 h-4" />
       </button>
 
@@ -62,7 +63,7 @@ export default function DateSelector({
         </PopoverContent>
       </Popover>
 
-      <button onClick={() => goTo(-1)} className={navBtn}>
+      <button onClick={() => goTo(1)} className={navBtn} aria-label="יום הבא">
         <ChevronLeft className="w-4 h-4" />
       </button>
     </div>

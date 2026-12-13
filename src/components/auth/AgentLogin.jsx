@@ -221,6 +221,8 @@ function EmailPasswordLogin({ onSuccess, variant = "demo" }) {
       } else {
         setError(result.message || "לא הצלחנו לשלוח SMS. נסה/י שוב או פנה/י למנהל.");
       }
+    } catch {
+      setError(AGENT_AUTH_TIMEOUT_MSG);
     } finally {
       setLoading(false);
     }
@@ -297,7 +299,8 @@ function EmailPasswordLogin({ onSuccess, variant = "demo" }) {
             inputMode="numeric"
             autoComplete="current-password"
             minLength={PASSWORD_MIN_LENGTH}
-            maxLength={PASSWORD_MIN_LENGTH}
+            // Allow spaces/dashes pasted from SMS; digits are normalized before verify.
+            maxLength={PASSWORD_MIN_LENGTH * 2}
           />
         </Field>
         {error && <p className={`text-sm text-center ${errorClass}`}>{error}</p>}

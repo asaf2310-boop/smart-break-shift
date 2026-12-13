@@ -6,7 +6,6 @@ import { useChatPanel } from "@/context/ChatPanelContext";
 import { useFloatingWidgetsLayer } from "@/context/FloatingWidgetsLayerContext";
 import { useChatUnread } from "@/hooks/useChatUnread";
 import InternalChatPanel from "@/components/chat/InternalChatPanel";
-import ChatBrandingAvatar from "@/components/chat/ChatBrandingAvatar";
 import { useChatBranding } from "@/hooks/useChatBranding";
 import { dataClient } from "@/api/client";
 import { getChatEntities, isLocalChatStore } from "@/api/localChatStore";

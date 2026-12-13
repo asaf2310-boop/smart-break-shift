@@ -72,3 +72,26 @@ VITE_DEMO_MODE=true
 אחרי שינוי משתני `VITE_*` ב-Vercel — חובה **Redeploy** (הערכים נכנסים רק ב-build חדש).
 
 צ'קליסט מיתוג בפרודקשן (בלי דמו): [`docs/DEPLOY_BRAND_CHECKLIST.md`](docs/DEPLOY_BRAND_CHECKLIST.md).
+
+## אפליקציית Android (APK) — הדגמה ללקוח
+
+ה-APK עוטף את אותה אפליקציית ווב עם Capacitor, במצב **דמו** (נתונים פיקטיביים שנשמרים במכשיר בלבד — בלי Supabase ובלי נתוני פרודקשן).
+
+**משתמשי בדיקה (מצב דמו בלבד):**
+
+| תפקיד | אימייל | סיסמה |
+|-------|--------|-------|
+| מנהל | `admin@demo.local` | `Demo-Admin-2026` |
+| נציג | `agent@demo.local` | `Demo-Agent-2026` |
+
+**בנייה:** דרוש JDK 21 ו-Android SDK (משתנה `ANDROID_HOME` או `android/local.properties`).
+
+```powershell
+npm install
+npm run build:apk
+# התוצר: release/AllinCenter-demo.apk
+```
+
+- הגדרות build: `.env.apk` (מצב דמו). קונפיגורציה: `capacitor.config.json`, פרויקט נייטיב: `android/`.
+- חתימה: אם קיים `android/keystore.properties` (storeFile, storePassword, keyAlias, keyPassword) — חתימת release; אחרת חתימת debug (מתאים להתקנה ידנית/הדגמה, לא ל-Google Play).
+- בסביבת הדמו שליחת SMS/מייל, סוכן AI ושיחות טלפון הם סימולציה.

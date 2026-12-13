@@ -231,9 +231,21 @@ export function validateReviewSmsMessageLength(message) {
   };
 }
 
+function isSafeRedirectTarget(url) {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+}
+
 export function handleGoogleReviewRedirect(res) {
+  // Target comes only from server env (never from the request) — no open redirect.
+  // Still require an absolute https URL so a misconfigured value cannot become
+  // javascript:/data:/relative redirects.
   const target = getGoogleReviewUrl();
-  if (!target) {
+  if (!target || !isSafeRedirectTarget(target)) {
     res.statusCode = 503;
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "no-store");

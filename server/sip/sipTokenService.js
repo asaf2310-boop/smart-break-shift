@@ -64,19 +64,42 @@ function normalizeName(value) {
   return String(value || "").trim().toLowerCase();
 }
 
+/** Case-insensitive SIP_AGENT_MAP lookup (exact key match only). */
+function lookupMappedExtension(key) {
+  const wanted = normalizeName(key);
+  if (!wanted) return null;
+  const map = parseAgentMap();
+  for (const [mapKey, mapped] of Object.entries(map)) {
+    if (normalizeName(mapKey) === wanted && mapped != null && String(mapped).trim()) {
+      return String(mapped).replace(/\D/g, "") || String(mapped).trim();
+    }
+  }
+  return null;
+}
+
+/** Extension mapped to the authenticated agent's own identity (display name, email or id). */
+function resolveOwnExtension(agent) {
+  for (const key of [agent?.displayName, agent?.email, agent?.id]) {
+    const ext = lookupMappedExtension(key);
+    if (ext) return ext;
+  }
+  return null;
+}
+
+/**
+ * An agent may only mint credentials for their own extension.
+ * Previously any agent could request any extension (digits) or any other mapped
+ * agent name (and substring matches), exposing other agents' SIP passwords.
+ */
 function agentMatchesRequested(auth, agentKey) {
   if (!agentKey) return true;
+  if (auth.agent.isAdmin === true) return true;
   const requested = normalizeName(agentKey);
   const displayName = normalizeName(auth.agent.displayName);
-  if (displayName && (displayName === requested || displayName.includes(requested))) {
-    return true;
-  }
-  const extension = resolveExtension(agentKey);
-  if (extension) {
-    const creds = resolveSipCredentials(extension);
-    if (creds?.user) return true;
-  }
-  return !agentKey;
+  if (displayName && displayName === requested) return true;
+  const requestedExtension = resolveExtension(agentKey);
+  const ownExtension = resolveOwnExtension(auth.agent);
+  return Boolean(requestedExtension && ownExtension && requestedExtension === ownExtension);
 }
 
 export async function mintSipTokenForAgent({ req, auth, agentKey }) {

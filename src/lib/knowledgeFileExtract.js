@@ -207,26 +207,32 @@ async function extractPdfText(file, docTitle) {
   const pages = [];
   const pageLimit = Math.min(pdf.numPages, MAX_PDF_PAGES);
 
-  for (let pageNum = 1; pageNum <= pageLimit; pageNum += 1) {
-    const page = await pdf.getPage(pageNum);
-    const content = await page.getTextContent({ disableCombineTextItems: true });
-    const pageText = cleanPdfPageText(
-      normalizeExtractedDocumentText(pdfItemsToText(content.items)),
-    );
-    let thumbnail = null;
+  try {
+    for (let pageNum = 1; pageNum <= pageLimit; pageNum += 1) {
+      const page = await pdf.getPage(pageNum);
+      const content = await page.getTextContent({ disableCombineTextItems: true });
+      const pageText = cleanPdfPageText(
+        normalizeExtractedDocumentText(pdfItemsToText(content.items)),
+      );
+      let thumbnail = null;
 
-    try {
-      thumbnail = await renderPageThumbnail(page);
-    } catch {
-      thumbnail = null;
+      try {
+        thumbnail = await renderPageThumbnail(page);
+      } catch {
+        thumbnail = null;
+      }
+
+      pages.push({
+        pageNumber: pageNum,
+        sectionTitle: `עמוד ${pageNum}`,
+        text: pageText,
+        ...(thumbnail ? { thumbnail } : {}),
+      });
+      page.cleanup?.();
     }
-
-    pages.push({
-      pageNumber: pageNum,
-      sectionTitle: `עמוד ${pageNum}`,
-      text: pageText,
-      ...(thumbnail ? { thumbnail } : {}),
-    });
+  } finally {
+    // Release the pdf.js worker document — otherwise each upload leaks its memory.
+    void pdf.destroy?.();
   }
 
   const title = docTitle || "מסמך";

@@ -1,6 +1,6 @@
 /** Direct chunk retrieval — scans DB text/OCR/file names without relying on embeddings. */
 
-import { getSupabaseAdmin } from "./supabaseAdmin.js";
+import { applyTenantOrFilter, getSupabaseAdmin } from "./supabaseAdmin.js";
 import {
   extractSearchTerms,
   scoreChunkKeywordMatch,
@@ -11,10 +11,7 @@ import {
 const MAX_CHUNKS_LOAD = 250;
 
 function tenantOrFilter(query, tenantId) {
-  if (tenantId) {
-    return query.or(`tenant_id.is.null,tenant_id.eq.${tenantId}`);
-  }
-  return query;
+  return applyTenantOrFilter(query, tenantId);
 }
 
 function enrichChunkRow(row, docMeta, ocrByDocPage) {

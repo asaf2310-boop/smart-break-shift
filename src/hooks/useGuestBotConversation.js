@@ -40,6 +40,10 @@ export function useGuestBotConversation(session) {
   const pendingChoices = sessionId && flowEnabled ? getPendingFlowChoices(sessionId) : null;
   const pendingTextInput = sessionId && flowEnabled ? getPendingFlowTextInput(sessionId) : null;
   const waitingForInput = sessionId && flowEnabled ? isFlowWaitingForGuestInput(sessionId) : false;
+  // Stable primitives for effect deps — the pending objects are re-created every render,
+  // which would abort an in-flight input handler on any re-render (e.g. typing indicator).
+  const pendingChoiceStepId = pendingChoices?.stepId ?? null;
+  const pendingTextInputStepId = pendingTextInput?.stepId ?? null;
 
   useEffect(() => subscribeCustomerChatStore(() => setStoreTick((n) => n + 1)), []);
 
@@ -78,6 +82,8 @@ export function useGuestBotConversation(session) {
       onTypingChange: setIsBotTyping,
       signal: controller.signal,
     }).finally(() => {
+      // An aborted run was already reset by the effect cleanup; a newer run may be active.
+      if (controller.signal.aborted) return;
       introRunningRef.current = false;
       setIsBotTyping(false);
     });
@@ -87,7 +93,19 @@ export function useGuestBotConversation(session) {
       introRunningRef.current = false;
       stopTyping();
     };
-  }, [sessionId, session?.status, introComplete, introIndex, storeTick, stopTyping, flowEnabled]);
+  }, [
+    sessionId,
+    session?.status,
+    introComplete,
+    introIndex,
+    storeTick,
+    stopTyping,
+    flowEnabled,
+    // Resume the flow when the input handler below is interrupted by a phase change.
+    waitingForInput,
+    pendingChoiceStepId,
+    pendingTextInputStepId,
+  ]);
 
   useEffect(() => {
     if (!flowEnabled || !sessionId || session.status === "closed") return undefined;
@@ -100,7 +118,7 @@ export function useGuestBotConversation(session) {
     }
     lastGuestCountRef.current = guestCount;
 
-    if (!waitingForInput && !pendingChoices && !pendingTextInput) return undefined;
+    if (!waitingForInput && !pendingChoiceStepId && !pendingTextInputStepId) return undefined;
     if (flowRunningRef.current) return undefined;
 
     const controller = new AbortController();
@@ -110,6 +128,8 @@ export function useGuestBotConversation(session) {
       onTypingChange: setIsBotTyping,
       signal: controller.signal,
     }).finally(() => {
+      // An aborted run was already reset by the effect cleanup; a newer run may be active.
+      if (controller.signal.aborted) return;
       flowRunningRef.current = false;
       setIsBotTyping(false);
     });
@@ -126,8 +146,8 @@ export function useGuestBotConversation(session) {
     introComplete,
     storeTick,
     waitingForInput,
-    pendingChoices,
-    pendingTextInput,
+    pendingChoiceStepId,
+    pendingTextInputStepId,
     stopTyping,
   ]);
 
@@ -144,6 +164,8 @@ export function useGuestBotConversation(session) {
       onTypingChange: setIsBotTyping,
       signal: controller.signal,
     }).finally(() => {
+      // An aborted run was already reset by the effect cleanup; a newer run may be active.
+      if (controller.signal.aborted) return;
       afterMerchantRunningRef.current = false;
       setIsBotTyping(false);
     });

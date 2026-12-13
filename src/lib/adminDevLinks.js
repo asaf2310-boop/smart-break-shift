@@ -1,4 +1,5 @@
 import { customerChatEnabled, crmEnabled, demoModeEnabled } from "@/api/demoClient";
+import { isNativeApp } from "@/lib/nativePlatform";
 
 const ADMIN_DEV_ROUTES_CORE = [
   { path: "/admin", label: "דשבורד מנהל" },
@@ -31,6 +32,7 @@ export const ADMIN_DEV_ROUTES = [
 ];
 
 export function isAdminDevLinksVisible() {
+  if (isNativeApp) return false;
   return import.meta.env.DEV || demoModeEnabled;
 }
 

@@ -28,10 +28,15 @@ export default function TrainingPdfSlideViewer({ source, pageNumber, onPageCount
     setError(null);
     pdfRef.current = null;
 
+    let loadedPdf = null;
     (async () => {
       try {
         const pdf = await loadPdfDocument(source);
-        if (cancelled) return;
+        if (cancelled) {
+          void pdf.destroy?.();
+          return;
+        }
+        loadedPdf = pdf;
         pdfRef.current = pdf;
         onPageCount?.(pdf.numPages);
         setLoading(false);
@@ -46,6 +51,12 @@ export default function TrainingPdfSlideViewer({ source, pageNumber, onPageCount
     return () => {
       cancelled = true;
       renderTaskRef.current?.cancel?.();
+      renderTaskRef.current = null;
+      if (loadedPdf) {
+        if (pdfRef.current === loadedPdf) pdfRef.current = null;
+        // Free the worker-side document (otherwise every slide-deck switch leaks memory).
+        void loadedPdf.destroy?.();
+      }
     };
   }, [source, onPageCount]);
 
@@ -74,7 +85,9 @@ export default function TrainingPdfSlideViewer({ source, pageNumber, onPageCount
 
   useEffect(() => {
     if (!pdfRef.current || loading || error) return;
-    renderPage().catch(() => {
+    renderPage().catch((err) => {
+      // A newer page render cancels the previous one — not an error.
+      if (err?.name === "RenderingCancelledException") return;
       setError("שגיאה בהצגת העמוד");
     });
   }, [pageNumber, loading, error, renderPage]);

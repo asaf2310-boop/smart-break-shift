@@ -232,41 +232,53 @@ export default function PublishedScheduleEditor({ weekStart }) {
       return;
     }
     setSaving(true);
-
-    const records = Object.entries(localRegs).flatMap(([key, agents]) => {
-      const [dateStr, shiftType] = key.split("|");
-      return (agents || []).map(agent => ({ agent_name: agent, shift_type: shiftType, date: dateStr }));
-    });
-
-    // Delete all existing and recreate
-    const allWeekRegs = await Promise.all(
-      weekDays.map(d => dataClient.entities.ShiftRegistration.filter({ date: format(d, "yyyy-MM-dd") }))
-    ).then(r => r.flat());
-    await Promise.all(allWeekRegs.map(r => dataClient.entities.ShiftRegistration.delete(r.id)));
-
-    let savedRecords = [];
-    if (records.length > 0) {
-      savedRecords = await dataClient.entities.ShiftRegistration.bulkCreate(records);
-    }
-
-    await queryClient.invalidateQueries({ queryKey: ["published-regs-editor", dateFrom, dateTo] });
-    await refreshScheduleQueriesAfterPublish(queryClient, {
-      dateFrom,
-      dateTo,
-      records: savedRecords.length ? savedRecords : records,
-    });
-
-    if (sendSmsOnSave) {
-      const smsResult = await sendScheduleSmsNotifications({ records, enabled: true });
-      toastScheduleSmsResult(toast, smsResult, {
-        simulatedTitle: (count) => `SMS דמו: ${count} הודעות`,
-        successTitle: (count) => `נשלחו ${count} SMS עדכון`,
-        emptyTitle: "השיבוץ נשמר · SMS לא נשלח",
+    try {
+      const records = Object.entries(localRegs).flatMap(([key, agents]) => {
+        const [dateStr, shiftType] = key.split("|");
+        return (agents || []).map(agent => ({ agent_name: agent, shift_type: shiftType, date: dateStr }));
       });
-    }
 
-    setSaving(false);
-    setSaved(true);
+      // Create the new week first, then remove the previous rows — if creation fails
+      // the published schedule is left intact instead of being wiped.
+      const allWeekRegs = await Promise.all(
+        weekDays.map(d => dataClient.entities.ShiftRegistration.filter({ date: format(d, "yyyy-MM-dd") }))
+      ).then(r => r.flat());
+
+      let savedRecords = [];
+      if (records.length > 0) {
+        savedRecords = await dataClient.entities.ShiftRegistration.bulkCreate(records);
+      }
+      await Promise.all(allWeekRegs.map(r => dataClient.entities.ShiftRegistration.delete(r.id)));
+
+      await queryClient.invalidateQueries({ queryKey: ["published-regs-editor", dateFrom, dateTo] });
+      await refreshScheduleQueriesAfterPublish(queryClient, {
+        dateFrom,
+        dateTo,
+        records: savedRecords.length ? savedRecords : records,
+      });
+
+      if (sendSmsOnSave) {
+        const smsResult = await sendScheduleSmsNotifications({ records, enabled: true });
+        toastScheduleSmsResult(toast, smsResult, {
+          simulatedTitle: (count) => `SMS דמו: ${count} הודעות`,
+          successTitle: (count) => `נשלחו ${count} SMS עדכון`,
+          emptyTitle: "השיבוץ נשמר · SMS לא נשלח",
+        });
+      }
+
+      setSaved(true);
+    } catch (err) {
+      console.error("[schedule] save failed", err);
+      toast({
+        title: "שגיאה בשמירת השיבוץ",
+        description: "לא הצלחנו לשמור את השיבוץ — נסה/י שוב",
+        variant: "destructive",
+      });
+      queryClient.invalidateQueries({ queryKey: ["published-regs-editor", dateFrom, dateTo] });
+      queryClient.invalidateQueries({ queryKey: ["shift-registrations"] });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleResendSms = async () => {

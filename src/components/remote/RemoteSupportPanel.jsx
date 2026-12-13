@@ -153,6 +153,19 @@ export default function RemoteSupportPanel({
     [rustDeskId, password]
   );
 
+  const emailConsentUrl = session?.id ? consentUrl : null;
+
+  const mailtoHref = useMemo(
+    () =>
+      buildRustDeskMailtoUrl({
+        to: emailTo,
+        customerName,
+        agentName,
+        consentUrl: emailConsentUrl,
+      }),
+    [emailTo, customerName, agentName, emailConsentUrl]
+  );
+
   if (!remoteSupportFeaturesAvailable()) return null;
 
   const idValid = normalizeRustDeskId(rustDeskId).length === 9;
@@ -331,18 +344,6 @@ export default function RemoteSupportPanel({
     setOpen(false);
   };
 
-  const emailConsentUrl = session?.id ? consentUrl : null;
-
-  const mailtoHref = useMemo(
-    () =>
-      buildRustDeskMailtoUrl({
-        to: emailTo,
-        customerName,
-        agentName,
-        consentUrl: emailConsentUrl,
-      }),
-    [emailTo, customerName, agentName, emailConsentUrl]
-  );
 
   const handleSendRustDeskEmail = async () => {
     setSendingRustDeskEmail(true);

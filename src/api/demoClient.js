@@ -249,10 +249,19 @@ function createEntity(entityName) {
           breakType: row.break_type,
           timeSlot: row.time_slot,
           date: row.date,
+          // Deadline / today-only rules are enforced by createBreakRegistration
+          // (and skipped there for admins). Here we only guard capacity and
+          // duplicates, matching the Supabase DB trigger.
+          skipDeadlineCheck: true,
+          allowNonTodayDate: true,
         });
       }
 
-      const saved = { id: row.id || makeId(storeKey), ...row };
+      const saved = {
+        id: row.id || makeId(storeKey),
+        created_at: new Date().toISOString(),
+        ...row,
+      };
       store[storeKey] = [...(store[storeKey] || []), saved];
       writeStore(store);
       return saved;

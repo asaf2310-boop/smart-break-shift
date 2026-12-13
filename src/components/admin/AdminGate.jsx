@@ -54,7 +54,7 @@ export default function AdminGate({ children }) {
             <>
               החשבון {session?.displayName ? `«${session.displayName}»` : ""} אינו מוגדר כמנהל.
               התחברו עם נציג שיש לו <code className="text-xs bg-muted/60 px-1 rounded">is_admin</code> (בדמו:{" "}
-              <code className="text-xs bg-muted/60 px-1 rounded">agent01@demo.local</code> לאחר הגדרת סיסמה, או סמנו
+              <code className="text-xs bg-muted/60 px-1 rounded">admin@demo.local</code>, או סמנו
               מנהל בעמוד ניהול משתמשים).
             </>
           ) : (

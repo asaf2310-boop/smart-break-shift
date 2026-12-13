@@ -20,7 +20,11 @@ export default function TimeSlotCard({
   myRegistration = null,
 }) {
   const isLunch = breakType === "lunch";
-  const capacity = Math.max(1, Number(maxPerSlot) || DEFAULT_SHORT_MAX_PER_SLOT);
+  // Respect an explicit 0 (slot closed by admin) — matches validateBreakRegistration.
+  const parsedCapacity = Number(maxPerSlot);
+  const capacity = Number.isFinite(parsedCapacity)
+    ? Math.max(0, parsedCapacity)
+    : DEFAULT_SHORT_MAX_PER_SLOT;
   const count = registrations.length;
   const isFull = count >= capacity;
   const isSlotClosed = isFull || registrationClosed;
@@ -76,7 +80,11 @@ export default function TimeSlotCard({
           <div className="flex items-center gap-1.5">
             <div className="w-2 h-2 rounded-full bg-green-400" />
             <span className="text-xs text-green-600 font-medium">
-              {count === 0 ? "פנוי" : `עוד ${capacity - count} מקום`}
+              {count === 0
+                ? "פנוי"
+                : capacity - count === 1
+                  ? "עוד מקום אחד"
+                  : `עוד ${capacity - count} מקומות`}
             </span>
           </div>
         )}

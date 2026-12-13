@@ -214,6 +214,8 @@ export default function InternalChatPanel() {
     const body = messageText.trim();
     if (!body || !agentName) return;
     if (!isGeneral && !activeConversation) return;
+    // Enter key bypasses the disabled send button — avoid duplicate sends while pending.
+    if (sendMutation.isPending) return;
     sendMutation.mutate({
       sender_name: agentName,
       recipient_name: isGeneral ? null : activeConversation,

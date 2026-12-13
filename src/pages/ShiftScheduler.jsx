@@ -169,7 +169,7 @@ export default function ShiftScheduler() {
       isError: scheduleError,
       error: scheduleErrorObj,
       emptyTitle: "השיבוץ לשבוע העבודה טרם פורסם",
-      emptyHint: "המנהל יפרסם בלוח «משמרות» → «שיבוץ שבוע הבא» (7–11.6 וכו׳)",
+      emptyHint: "המנהל יפרסם בלוח «משמרות» → «שיבוץ שבוע הבא»",
       accent: "amber",
       dateFrom: scheduleDateFrom,
     };
@@ -304,6 +304,14 @@ export default function ShiftScheduler() {
       queryClient.invalidateQueries({ queryKey: ["constraint-confirmations", constraintsWeekStartStr, agentName] });
       setIsEditing(false);
       toast({ title: "✓ האילוצים אושרו!", description: "תוכל לערוך עד לדד-ליין" });
+    },
+    onError: () => {
+      queryClient.invalidateQueries({ queryKey: ["constraint-confirmations", constraintsWeekStartStr, agentName] });
+      toast({
+        title: "שגיאה בשמירה",
+        description: "לא הצלחנו לאשר את האילוצים — נסה שוב",
+        variant: "destructive",
+      });
     },
   });
 
@@ -463,6 +471,7 @@ export default function ShiftScheduler() {
   };
 
   const handleDayClick = (date, newReason, shiftType) => {
+    if (isPastDeadline) return;
     const dateStr = format(date, "yyyy-MM-dd");
     if (isAgentOnApprovedVacation(agentName, dateStr, vacationRequests)) {
       return;
@@ -495,6 +504,7 @@ export default function ShiftScheduler() {
   };
 
   const handleConstraintNoteSave = (date, shiftType, note) => {
+    if (isPastDeadline) return;
     const dateStr = format(date, "yyyy-MM-dd");
     if (isAgentOnApprovedVacation(agentName, dateStr, vacationRequests)) {
       return;
@@ -743,9 +753,6 @@ export default function ShiftScheduler() {
               lastPublished={lastPublishedFocus}
               vacationRequests={vacationRequests}
             />
-            <p className="text-center text-xs text-slate-500 px-4">
-              מוצג שיבוץ שבוע העבודה ({scheduleDateFrom}–{scheduleDateTo}, א׳–ה׳ ישראל). לא לוח 31/05–04/06 — זה שבוע קלנדרי אחר.
-            </p>
             {schedulePanels.map((panel, index) => (
               <WeeklySchedulePanel
                 key={panel.key}

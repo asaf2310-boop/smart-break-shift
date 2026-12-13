@@ -245,15 +245,22 @@ export default function SoftphoneWidget() {
     }
   };
 
-  const handleHangup = async () => {
-    await hangUp();
-    refresh();
+  // SIP actions can reject (network / session state) — surface the error instead of an
+  // unhandled rejection with no UI feedback.
+  const runCallAction = async (action, fallbackMessage) => {
+    setCallError(null);
+    try {
+      await action();
+    } catch (err) {
+      setCallError(err?.message || fallbackMessage);
+    } finally {
+      refresh();
+    }
   };
 
-  const handleMute = async () => {
-    await toggleMute();
-    refresh();
-  };
+  const handleHangup = () => runCallAction(hangUp, "כשל בניתוק השיחה");
+
+  const handleMute = () => runCallAction(toggleMute, "כשל בהשתקה");
 
   const handleInboundDemo = () => {
     simulateInboundCall({
@@ -282,18 +289,15 @@ export default function SoftphoneWidget() {
     refresh();
   };
 
-  const handleAnswer = async () => {
-    await answerInbound();
-    refresh();
-  };
+  const handleAnswer = () => runCallAction(answerInbound, "כשל במענה לשיחה");
 
   const handleProductionCheck = async () => {
     setCallError(null);
-    const result = await connectProductionCall();
-    if (!result.ok) {
-      setCallError(result.reason);
-    } else {
-      setCallError(result.reason);
+    try {
+      const result = await connectProductionCall();
+      setCallError(result?.reason || null);
+    } catch (err) {
+      setCallError(err?.message || "בדיקת החיבור נכשלה");
     }
   };
 
@@ -309,7 +313,7 @@ export default function SoftphoneWidget() {
 
   return (
     <div className={PHONE_FLOAT_CHROME_CLASS} dir="ltr">
-      <audio ref={remoteAudioRef} autoPlay playsInline className="sr-only" aria-hidden />
+      <audio ref={remoteAudioRef} autoPlay className="sr-only" aria-hidden />
       <CallDispositionModal
         open={Boolean(pendingDisposition)}
         call={pendingDisposition}

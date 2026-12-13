@@ -1,4 +1,4 @@
-import React from "react";
+import React, { cloneElement, isValidElement, useId } from "react";
 
 import { motion } from "framer-motion";
 
@@ -198,11 +198,16 @@ export function LoginShell({
 
 export function Field({ icon: Icon, label, children }) {
 
+  // Associate the visible label with its input (screen readers / tap-to-focus).
+  const autoId = useId();
+  const inputId = (isValidElement(children) && children.props.id) || autoId;
+  const control = isValidElement(children) ? cloneElement(children, { id: inputId }) : children;
+
   return (
 
     <div className="login-demo-field">
 
-      <label className="login-demo-field__label">{label}</label>
+      <label className="login-demo-field__label" htmlFor={inputId}>{label}</label>
 
       <motion.div
 
@@ -216,7 +221,7 @@ export function Field({ icon: Icon, label, children }) {
 
         <Icon className="login-demo-field__icon" aria-hidden />
 
-        <div className="pr-10">{children}</div>
+        <div className="pr-10">{control}</div>
 
       </motion.div>
 

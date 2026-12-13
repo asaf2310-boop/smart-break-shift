@@ -15,12 +15,12 @@ import CrmGate from '@/components/CrmGate';
 import KnowledgeGate from '@/components/KnowledgeGate';
 import CustomerChatGate from '@/components/CustomerChatGate';
 import Home from './pages/Home';
-import BreakScheduler from './pages/BreakScheduler';
-import AdminDashboard from './pages/AdminDashboard';
-import ShiftScheduler from './pages/ShiftScheduler';
-import AdminShifts from './pages/AdminShifts';
-import AdminUsers from './pages/AdminUsers';
-import ResetPassword from './pages/ResetPassword';
+const BreakScheduler = lazy(() => import('./pages/BreakScheduler'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const ShiftScheduler = lazy(() => import('./pages/ShiftScheduler'));
+const AdminShifts = lazy(() => import('./pages/AdminShifts'));
+const AdminUsers = lazy(() => import('./pages/AdminUsers'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 import LiveDataSync from '@/components/LiveDataSync';
 import FloatingChatWidget from '@/components/chat/FloatingChatWidget';
 import SoftphoneWidget from '@/components/telephony/SoftphoneWidget';
@@ -29,62 +29,62 @@ import { TelephonyProvider } from '@/context/TelephonyContext';
 import { FloatingWidgetsLayerProvider } from '@/context/FloatingWidgetsLayerContext';
 import { ChatUnreadProvider } from '@/hooks/useChatUnread';
 import { ScreenShareSessionProvider } from '@/contexts/ScreenShareSessionContext';
-import ChatRoute from './pages/ChatRoute';
-import CustomerChatGuestPage from './pages/CustomerChatGuestPage';
-import AgentCustomerChatPage from './pages/AgentCustomerChatPage';
-import CrmDashboard from './pages/CrmDashboard';
-import CrmNewReferral from './pages/CrmNewReferral';
-import CrmCustomerDetail from './pages/CrmCustomerDetail';
-import CrmLookupDeepLink from './pages/CrmLookupDeepLink';
-import AiAgentPage from './pages/AiAgentPage';
+const ChatRoute = lazy(() => import('./pages/ChatRoute'));
+const CustomerChatGuestPage = lazy(() => import('./pages/CustomerChatGuestPage'));
+const AgentCustomerChatPage = lazy(() => import('./pages/AgentCustomerChatPage'));
+const CrmDashboard = lazy(() => import('./pages/CrmDashboard'));
+const CrmNewReferral = lazy(() => import('./pages/CrmNewReferral'));
+const CrmCustomerDetail = lazy(() => import('./pages/CrmCustomerDetail'));
+const CrmLookupDeepLink = lazy(() => import('./pages/CrmLookupDeepLink'));
+const AiAgentPage = lazy(() => import('./pages/AiAgentPage'));
 import WealthyGuideLayout from '@/components/wealthy-guide/WealthyGuideLayout';
-import WealthyGuideHome from './pages/wealthy-guide/WealthyGuideHome';
-import ManualChargeGuide from './pages/wealthy-guide/ManualChargeGuide';
-import PaymentLinkGuide from './pages/wealthy-guide/PaymentLinkGuide';
-import TransactionDetailsGuide from './pages/wealthy-guide/TransactionDetailsGuide';
-import ThreeDsSettingsGuide from './pages/wealthy-guide/ThreeDsSettingsGuide';
-import WordPressPluginGuide from './pages/wealthy-guide/WordPressPluginGuide';
-import ShvaErrorsGuide from './pages/wealthy-guide/ShvaErrorsGuide';
-import PhoneSystemGuide from './pages/wealthy-guide/PhoneSystemGuide';
-import ManualChargeGuestVideoPage from './pages/wealthy-guide/ManualChargeGuestVideoPage';
-import ManualChargeGuestPdfPage from './pages/wealthy-guide/ManualChargeGuestPdfPage';
-import PaymentLinkGuestVideoPage from './pages/wealthy-guide/PaymentLinkGuestVideoPage';
-import PaymentLinkGuestPdfPage from './pages/wealthy-guide/PaymentLinkGuestPdfPage';
-import TransactionDetailsGuestVideoPage from './pages/wealthy-guide/TransactionDetailsGuestVideoPage';
-import TransactionDetailsGuestPdfPage from './pages/wealthy-guide/TransactionDetailsGuestPdfPage';
-import ThreeDsSettingsGuestPdfPage from './pages/wealthy-guide/ThreeDsSettingsGuestPdfPage';
-import WordPressPluginGuestPdfPage from './pages/wealthy-guide/WordPressPluginGuestPdfPage';
-import ShvaErrorsGuestPdfPage from './pages/wealthy-guide/ShvaErrorsGuestPdfPage';
-import PhoneSystemGuestPdfPage from './pages/wealthy-guide/PhoneSystemGuestPdfPage';
-import WealthyGuideComingSoon from './pages/wealthy-guide/WealthyGuideComingSoon';
-import AdminCustomerChat from './pages/AdminCustomerChat';
+const WealthyGuideHome = lazy(() => import('./pages/wealthy-guide/WealthyGuideHome'));
+const ManualChargeGuide = lazy(() => import('./pages/wealthy-guide/ManualChargeGuide'));
+const PaymentLinkGuide = lazy(() => import('./pages/wealthy-guide/PaymentLinkGuide'));
+const TransactionDetailsGuide = lazy(() => import('./pages/wealthy-guide/TransactionDetailsGuide'));
+const ThreeDsSettingsGuide = lazy(() => import('./pages/wealthy-guide/ThreeDsSettingsGuide'));
+const WordPressPluginGuide = lazy(() => import('./pages/wealthy-guide/WordPressPluginGuide'));
+const ShvaErrorsGuide = lazy(() => import('./pages/wealthy-guide/ShvaErrorsGuide'));
+const PhoneSystemGuide = lazy(() => import('./pages/wealthy-guide/PhoneSystemGuide'));
+const ManualChargeGuestVideoPage = lazy(() => import('./pages/wealthy-guide/ManualChargeGuestVideoPage'));
+const ManualChargeGuestPdfPage = lazy(() => import('./pages/wealthy-guide/ManualChargeGuestPdfPage'));
+const PaymentLinkGuestVideoPage = lazy(() => import('./pages/wealthy-guide/PaymentLinkGuestVideoPage'));
+const PaymentLinkGuestPdfPage = lazy(() => import('./pages/wealthy-guide/PaymentLinkGuestPdfPage'));
+const TransactionDetailsGuestVideoPage = lazy(() => import('./pages/wealthy-guide/TransactionDetailsGuestVideoPage'));
+const TransactionDetailsGuestPdfPage = lazy(() => import('./pages/wealthy-guide/TransactionDetailsGuestPdfPage'));
+const ThreeDsSettingsGuestPdfPage = lazy(() => import('./pages/wealthy-guide/ThreeDsSettingsGuestPdfPage'));
+const WordPressPluginGuestPdfPage = lazy(() => import('./pages/wealthy-guide/WordPressPluginGuestPdfPage'));
+const ShvaErrorsGuestPdfPage = lazy(() => import('./pages/wealthy-guide/ShvaErrorsGuestPdfPage'));
+const PhoneSystemGuestPdfPage = lazy(() => import('./pages/wealthy-guide/PhoneSystemGuestPdfPage'));
+const WealthyGuideComingSoon = lazy(() => import('./pages/wealthy-guide/WealthyGuideComingSoon'));
+const AdminCustomerChat = lazy(() => import('./pages/AdminCustomerChat'));
 import AdminLocalhostLinksFloating from '@/components/admin/AdminLocalhostLinksFloating';
-import RemoteSupportConsentPage from './pages/RemoteSupportConsentPage';
-import RemoteSupportPage from './pages/RemoteSupportPage';
-import ScreenShareGuestPage from './pages/ScreenShareGuestPage';
-import GuestJoinRedirectPage from './pages/GuestJoinRedirectPage';
-import DemoRecordingPlayPage from './pages/DemoRecordingPlayPage';
-import TrainingPage from './pages/TrainingPage';
-import AdminTraining from './pages/AdminTraining';
-import AdminRecordings from './pages/AdminRecordings';
-import AdminMetrics from './pages/AdminMetrics';
-import AdminCrmDepartments from './pages/AdminCrmDepartments';
-import AdminCrmRouting from './pages/AdminCrmRouting';
-import AdminCrmDashboard from './pages/AdminCrmDashboard';
-import AdminSecurityAudit from './pages/AdminSecurityAudit';
-import AdminSmsStats from './pages/AdminSmsStats';
-import AdminReviewSms from './pages/AdminReviewSms';
-import AdminKnowledge from './pages/AdminKnowledge';
-import AdminKnowledgePaymentGuide from './pages/AdminKnowledgePaymentGuide';
-import AdminKnowledgeAiAgent from './pages/AdminKnowledgeAiAgent';
-import AgentReviewSms from './pages/AgentReviewSms';
-import AgentMetricsPage from './pages/AgentMetricsPage';
-import AgentMetricsRankingPage from './pages/AgentMetricsRankingPage';
+const RemoteSupportConsentPage = lazy(() => import('./pages/RemoteSupportConsentPage'));
+const RemoteSupportPage = lazy(() => import('./pages/RemoteSupportPage'));
+const ScreenShareGuestPage = lazy(() => import('./pages/ScreenShareGuestPage'));
+const GuestJoinRedirectPage = lazy(() => import('./pages/GuestJoinRedirectPage'));
+const DemoRecordingPlayPage = lazy(() => import('./pages/DemoRecordingPlayPage'));
+const TrainingPage = lazy(() => import('./pages/TrainingPage'));
+const AdminTraining = lazy(() => import('./pages/AdminTraining'));
+const AdminRecordings = lazy(() => import('./pages/AdminRecordings'));
+const AdminMetrics = lazy(() => import('./pages/AdminMetrics'));
+const AdminCrmDepartments = lazy(() => import('./pages/AdminCrmDepartments'));
+const AdminCrmRouting = lazy(() => import('./pages/AdminCrmRouting'));
+const AdminCrmDashboard = lazy(() => import('./pages/AdminCrmDashboard'));
+const AdminSecurityAudit = lazy(() => import('./pages/AdminSecurityAudit'));
+const AdminSmsStats = lazy(() => import('./pages/AdminSmsStats'));
+const AdminReviewSms = lazy(() => import('./pages/AdminReviewSms'));
+const AdminKnowledge = lazy(() => import('./pages/AdminKnowledge'));
+const AdminKnowledgePaymentGuide = lazy(() => import('./pages/AdminKnowledgePaymentGuide'));
+const AdminKnowledgeAiAgent = lazy(() => import('./pages/AdminKnowledgeAiAgent'));
+const AgentReviewSms = lazy(() => import('./pages/AgentReviewSms'));
+const AgentMetricsPage = lazy(() => import('./pages/AgentMetricsPage'));
+const AgentMetricsRankingPage = lazy(() => import('./pages/AgentMetricsRankingPage'));
 import RouteErrorBoundary from '@/components/RouteErrorBoundary';
 import { hasTopAppNav } from '@/lib/appNavPaths';
 import { brandVisualEnabled } from '@/lib/brandShell';
 import { applyHypDemoDocumentClasses, hypDemoAppShellClass } from '@/lib/hypPage';
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { AgentSessionProvider } from '@/hooks/useAgentSession';
 import { cn } from '@/lib/utils';
 
@@ -111,6 +111,18 @@ function AppMain({ children }) {
     <main className={cn(showTopNav && 'pt-app-nav')}>
       {children}
     </main>
+  );
+}
+
+function RouteLoadingFallback() {
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center" role="status" aria-live="polite">
+      <div
+        className="w-10 h-10 rounded-full border-[3px] border-primary/20 border-t-primary animate-spin"
+        aria-hidden
+      />
+      <span className="sr-only">טוען…</span>
+    </div>
   );
 }
 
@@ -147,6 +159,7 @@ const AuthenticatedApp = () => {
     <div className={hypDemoAppShellClass()}>
       <TopAppNav />
       <AppMain>
+        <Suspense fallback={<RouteLoadingFallback />}>
         <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/breaks" element={<ModuleGate module="breaks"><BreakScheduler /></ModuleGate>} />
@@ -222,6 +235,7 @@ const AuthenticatedApp = () => {
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="*" element={<PageNotFound />} />
         </Routes>
+        </Suspense>
       </AppMain>
       <FloatingChatWidget />
       <SoftphoneWidget />
