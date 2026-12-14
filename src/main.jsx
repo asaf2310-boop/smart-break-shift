@@ -8,6 +8,7 @@ import { logPeerJsSecurityWarningsOnce } from '@/lib/webrtcConfig'
 import { initNativeShell } from '@/lib/nativePlatform'
 import { initPwa } from '@/lib/pwa'
 import '@/index.css'
+import '@/styles/mobile-polish.css'
 
 applyAppTitle()
 applyBrandDocumentClasses()

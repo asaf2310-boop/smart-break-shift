@@ -36,8 +36,8 @@ export default function TimeSlotCard({
 
   const accentFrom = isLunch ? "from-indigo-500" : "from-purple-500";
   const accentTo = isLunch ? "to-blue-500" : "to-pink-500";
-  const accentText = isLunch ? "text-indigo-300" : "text-purple-300";
-  const accentBg = isLunch ? "bg-indigo-500/20" : "bg-purple-500/20";
+  const accentText = isLunch ? "text-indigo-700" : "text-purple-700";
+  const accentBg = isLunch ? "bg-indigo-100" : "bg-purple-100";
   const accentBorder = isLunch ? "border-indigo-500/30" : "border-purple-500/30";
 
   return (
@@ -46,20 +46,20 @@ export default function TimeSlotCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.03 * index }}
       className={`
-        relative rounded-2xl border p-4 flex flex-col gap-3 transition-all duration-300 h-full
+        relative rounded-2xl border p-3 sm:p-4 flex flex-col gap-2 sm:gap-3 min-w-0 transition-all duration-300 h-full
         ${isRegistered
           ? `border-indigo-200 bg-gradient-to-br from-indigo-50 to-purple-50 shadow-md`
           : isSlotClosed
-            ? "border-slate-100 bg-slate-50 opacity-50"
+            ? "border-slate-100 bg-slate-50 opacity-70"
             : "border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 hover:shadow-sm cursor-pointer"
         }
       `}
     >
       {/* Time */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1 min-w-0">
           <Clock className={`w-3.5 h-3.5 ${isRegistered ? accentText : "text-slate-400"}`} />
-          <span className={`text-sm font-bold ${isRegistered ? accentText : "text-slate-700"}`}>{slot}</span>
+          <span className={`text-[13px] sm:text-sm font-bold tabular-nums ${isRegistered ? accentText : "text-slate-700"}`} dir="ltr">{slot}</span>
         </div>
 
         {/* Occupancy counter */}
@@ -102,7 +102,7 @@ export default function TimeSlotCard({
               type="button"
               disabled={isDeleting}
               onClick={() => onCancel(myRegistration.id)}
-              className="w-full py-1.5 rounded-xl text-xs font-semibold bg-white border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50 transition-all"
+              className="w-full min-h-[40px] rounded-xl text-xs font-semibold bg-white border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-50 transition-all"
             >
               {isDeleting ? "מוחק..." : "מחק ובחר מחדש"}
             </button>
@@ -119,7 +119,7 @@ export default function TimeSlotCard({
           disabled={!canRegister}
           onClick={() => onRegister(slot)}
           className={`
-            w-full py-1.5 rounded-xl text-xs font-semibold transition-all duration-200
+            w-full min-h-[40px] rounded-xl text-sm font-semibold transition-all duration-200
             ${canRegister
               ? `bg-gradient-to-r ${accentFrom} ${accentTo} text-white shadow-md hover:shadow-lg hover:scale-[1.03] active:scale-[0.97]`
               : "bg-slate-100 text-slate-400 cursor-not-allowed"

@@ -1,0 +1,54 @@
+/*
+ * Mobile polish layer (loaded after index.css).
+ * Small, targeted overrides for the phone experience: login, breaks grid,
+ * admin tables → cards, safe areas.
+ */
+
+/* ── Login ─────────────────────────────────────────────── */
+.login-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+.login-brand__logo {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  box-shadow: 0 8px 24px rgb(29 78 216 / 0.18);
+  background: #fff;
+}
+.login-brand__name {
+  font-family: var(--font-heebo, inherit);
+  font-weight: 800;
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+  color: #0f172a;
+}
+/* Icon sits inside the field, so the field is as wide as the submit button. */
+.login-demo-field .relative > .login-demo-field__icon {
+  right: 1rem;
+  z-index: 1;
+}
+.login-demo-field .login-demo-input {
+  width: 100%;
+  padding-right: 2.75rem !important;
+  padding-left: 1rem !important;
+}
+
+/* ── Safe areas (notch / home indicator) in the installed app ─ */
+@supports (padding: max(0px)) {
+  body {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+
+/* ── Agent breaks: compact 2-column slot grid on phones ──── */
+@media (max-width: 640px) {
+  .break-slot-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.625rem !important;
+  }
+}

@@ -36,6 +36,9 @@ export function getDemoEmailBuildDiagnostic() {
   };
 }
 
+/** Display name of the demo test agent (see DEMO_TEST_ACCOUNTS in appUsersStore). */
+const DEMO_TEST_AGENT_NAME = "נציג דמו";
+
 const AGENTS = [
   "נציג 01",
   "נציג 02",
@@ -103,9 +106,12 @@ function createSeedStore() {
     const dateStr = formatDate(date);
     const morning = AGENTS.slice(dayIndex % 2, dayIndex % 2 + 4);
     const evening = AGENTS.slice(4, 8);
+    // The demo test agent ("נציג דמו") gets real shifts so "השיבוץ שלי" is filled in.
+    const demoAgentShift = dayIndex % 2 === 0 ? "morning" : "evening";
     return [
       ...morning.map((agent) => ({ id: makeId("shift"), agent_name: agent, date: dateStr, shift_type: "morning" })),
       ...evening.map((agent) => ({ id: makeId("shift"), agent_name: agent, date: dateStr, shift_type: "evening" })),
+      { id: makeId("shift"), agent_name: DEMO_TEST_AGENT_NAME, date: dateStr, shift_type: demoAgentShift },
     ];
   });
 

@@ -8,12 +8,27 @@ import { useToast } from "@/components/ui/use-toast";
 import HypPageLayout from "@/components/hyp/HypPageLayout";
 import { hypHeaderIconClass } from "@/lib/hypPage";
 import { apiAdminListAuditLog } from "@/lib/agentAuthClient";
+import { demoModeEnabled } from "@/api/demoClient";
 import {
   SECURITY_AUDIT_ACTION_LABELS,
   securityAuditActionLabel,
 } from "@/lib/securityAuditLabels";
 
 const PAGE_SIZE = 50;
+
+/** Demo mode has no server audit log: show a few realistic sample entries instead. */
+function buildDemoAuditEntries() {
+  const now = Date.now();
+  const at = (minutesAgo) => new Date(now - minutesAgo * 60000).toISOString();
+  const actor = "מנהל דמו";
+  return [
+    { id: "demo-a1", createdAt: at(12), action: "admin_update_vacation_request", actorDisplayName: actor, resourceType: "vacation", resourceId: "נציג 08", metadata: { status: "approved" } },
+    { id: "demo-a2", createdAt: at(55), action: "admin_create_break_registration", actorDisplayName: actor, resourceType: "break", resourceId: "נציג 06", metadata: { slot: "13:00-13:30" } },
+    { id: "demo-a3", createdAt: at(140), action: "admin_agent_modules", actorDisplayName: actor, resourceType: "agent", resourceId: "נציג 03", metadata: { modules: "breaks,shifts" } },
+    { id: "demo-a4", createdAt: at(60 * 26), action: "admin_agent_create", actorDisplayName: actor, resourceType: "agent", resourceId: "נציג 10" },
+    { id: "demo-a5", createdAt: at(60 * 49), action: "admin_set_password", actorDisplayName: actor, resourceType: "agent", resourceId: "נציג 04" },
+  ];
+}
 
 function formatAuditTime(iso) {
   if (!iso) return "—";
@@ -46,6 +61,13 @@ export default function AdminSecurityAudit() {
 
   const refresh = useCallback(async () => {
     setLoading(true);
+    if (demoModeEnabled) {
+      const all = buildDemoAuditEntries().filter((e) => !filterAction || e.action === filterAction);
+      setEntries(all);
+      setTotal(all.length);
+      setLoading(false);
+      return;
+    }
     try {
       const result = await apiAdminListAuditLog({
         limit: PAGE_SIZE,
@@ -134,13 +156,28 @@ export default function AdminSecurityAudit() {
         </div>
       ) : entries.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-slate-500" dir="rtl">
-          אין רשומות ביומן (או שמיגרציית phase 12 טרם הורצה ב-Supabase).
+          אין עדיין פעולות ביומן.
         </div>
       ) : (
+        <>
+        <ul className="md:hidden space-y-2.5" dir="rtl" aria-label="רשומות יומן">
+          {entries.map((row) => (
+            <li key={row.id} className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-sm">
+              <div className="flex items-start justify-between gap-2">
+                <p className="font-semibold text-slate-800 text-sm leading-snug">{securityAuditActionLabel(row.action)}</p>
+                <span className="text-[11px] text-slate-400 whitespace-nowrap tabular-nums">{formatAuditTime(row.createdAt)}</span>
+              </div>
+              <p className="mt-1 text-xs text-slate-600">
+                {row.actorDisplayName || row.actorAgentId || "—"}
+                {row.resourceId ? ` ← ${row.resourceId}` : ""}
+              </p>
+            </li>
+          ))}
+        </ul>
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden"
+          className="hidden md:block rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden"
           dir="rtl"
         >
           <div className="overflow-x-auto">
@@ -184,6 +221,7 @@ export default function AdminSecurityAudit() {
             </table>
           </div>
         </motion.div>
+        </>
       )}
 
       {!loading && total > PAGE_SIZE && (

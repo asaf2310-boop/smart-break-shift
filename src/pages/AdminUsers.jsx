@@ -36,6 +36,10 @@ import { PASSWORD_MIN_LENGTH, PASSWORD_MIN_LENGTH_MSG } from "@/lib/agentAuth";
 import { formatAgentPhoneDisplay, normalizeAgentPhone } from "@/lib/agentPhone";
 import { demoModeEnabled } from "@/api/demoClient";
 import ChatBrandingPanel from "@/components/admin/ChatBrandingPanel";
+import { isProductModuleEnabled } from "@/constants/productModules";
+
+const SHOW_CRM = isProductModuleEnabled("crm");
+const SHOW_CHAT_BRANDING = isProductModuleEnabled("internal_chat");
 import HypPageLayout from "@/components/hyp/HypPageLayout";
 import { hypHeaderIconClass } from "@/lib/hypPage";
 import { useAgentSession } from "@/hooks/useAgentSession";
@@ -296,6 +300,68 @@ export default function AdminUsers() {
     }
   };
 
+  const renderActions = (user, self, blockLocked) => (
+      <div className="flex gap-1 justify-end flex-wrap">
+        {SHOW_CRM && (
+          <button
+            type="button"
+            onClick={() => openCrmRole(user)}
+            className="p-2.5 rounded-lg hover:bg-sky-50 text-sky-700"
+            title="תפקיד CRM"
+            aria-label="תפקיד CRM"
+          >
+            <Shield className="w-4 h-4" />
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => openModules(user)}
+          className="p-2.5 rounded-lg hover:bg-violet-50 text-violet-700"
+          title="הרשאות מודולים"
+          aria-label="הרשאות"
+        >
+          <LayoutGrid className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => openPassword(user)}
+          className="p-2.5 rounded-lg hover:bg-amber-50 text-amber-700"
+          title="איפוס סיסמה (מנהל)"
+          aria-label="איפוס סיסמה"
+        >
+          <KeyRound className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => toggleBlocked(user)}
+          aria-disabled={blockLocked}
+          className={`p-2 rounded-lg transition-colors aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent ${user.blocked ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" : "hover:bg-red-50 text-red-600"}`}
+          title={blockLocked ? SELF_LOCKOUT_MSG : user.blocked ? "ביטול חסימה" : "חסימה"}
+          aria-label={user.blocked ? "ביטול חסימה" : "חסימה"}
+        >
+          <Ban className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => openEdit(user)}
+          className="p-2.5 rounded-lg hover:bg-slate-100 text-slate-600"
+          aria-label="עריכה"
+        >
+          <Pencil className="w-4 h-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => confirmDelete(user)}
+          aria-disabled={self}
+          className="p-2.5 rounded-lg hover:bg-red-50 text-red-600 aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent"
+          title={self ? SELF_LOCKOUT_MSG : "מחיקה"}
+          aria-label="מחיקה"
+        >
+          <Trash2 className="w-4 h-4" />
+        </button>
+      </div>
+  );
+
   const statusBadge = (user) => {
     if (user.blocked) {
       return <span className="text-xs bg-red-100 text-red-800 px-2 py-0.5 rounded-full">חסום</span>;
@@ -307,7 +373,7 @@ export default function AdminUsers() {
   };
 
   return (
-    <HypPageLayout variant="scheduling" withNav={false} contentClassName="max-w-4xl px-4 py-8">
+    <HypPageLayout variant="scheduling" withNav={false} contentClassName="max-w-4xl px-4 py-6 sm:py-8">
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
           <div
@@ -320,7 +386,7 @@ export default function AdminUsers() {
           <div>
             <h1 className="text-xl font-extrabold text-slate-800">ניהול נציגים</h1>
             <p className="text-sm text-slate-500">
-              אימיילים, סיסמאות וחסימה — כניסה עם אימייל ו-Supabase Auth
+              הוספה, עריכה, הרשאות וחסימה של נציגים
             </p>
           </div>
         </div>
@@ -330,21 +396,17 @@ export default function AdminUsers() {
         </Link>
       </div>
 
-      {demoModeEnabled && (
-        <p className="mb-4 text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
-          דמו: משתמשים ב-localStorage. חסימה/מחיקה מונעות התחברות עם הודעת שגיאה כללית.
-        </p>
-      )}
-
       {!demoModeEnabled && (
         <p className="mb-4 text-xs text-violet-800 bg-violet-50 border border-violet-200 rounded-xl px-3 py-2">
           בטעינה ראשונה הרשימה מתמלאת אוטומטית משמות הנציגים. ערכ/י אימייל וטלפון — הנציג יגדיר סיסמה בכניסה הראשונה.
         </p>
       )}
 
-      <div className="mb-6">
-        <ChatBrandingPanel />
-      </div>
+      {SHOW_CHAT_BRANDING && (
+        <div className="mb-6">
+          <ChatBrandingPanel />
+        </div>
+      )}
 
       <button
         type="button"
@@ -355,7 +417,64 @@ export default function AdminUsers() {
         הוספת נציג
       </button>
 
-      <div className="bg-white rounded-3xl border border-slate-200 shadow-lg overflow-x-auto">
+      {/* Phones: one card per agent */}
+      <ul className="md:hidden space-y-3" aria-label="רשימת נציגים">
+        {isLoading ? (
+          <li className="rounded-2xl bg-white border border-slate-200 p-6 text-center text-slate-400">טוען...</li>
+        ) : isError ? (
+          <li className="rounded-2xl bg-white border border-slate-200 p-6 text-center">
+            <p className="text-red-600 font-medium mb-2">לא הצלחנו לטעון את רשימת הנציגים</p>
+            <button type="button" onClick={() => refetch()} className="text-sm text-primary underline">נסה שוב</button>
+          </li>
+        ) : users.length === 0 ? (
+          <li className="rounded-2xl bg-white border border-slate-200 p-6 text-center text-slate-400">אין נציגים — הוסף/י ראשון</li>
+        ) : (
+          users.map((user) => {
+            const self = isSelf(user);
+            const blockLocked = self && !user.blocked;
+            return (
+              <li
+                key={user.id}
+                className={`rounded-2xl border p-4 shadow-sm ${user.blocked ? "bg-red-50/60 border-red-200" : "bg-white border-slate-200"}`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-bold text-slate-800 truncate">
+                      {user.name}
+                      {self && (
+                        <span className="ms-2 text-[10px] font-semibold bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full align-middle">את/ה</span>
+                      )}
+                    </p>
+                    <p className="text-xs text-slate-500 truncate" dir="ltr">{formatEmail(user.email)}</p>
+                  </div>
+                  <div className="shrink-0">{statusBadge(user)}</div>
+                </div>
+                <div className="mt-3 flex items-center gap-2">
+                  <span className="text-xs text-slate-500 shrink-0">טלפון</span>
+                  <Input
+                    key={`m-${user.id}-${user.phone || ""}`}
+                    defaultValue={formatAgentPhoneDisplay(user.phone)}
+                    onBlur={(e) => saveInlinePhone(user, e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") e.currentTarget.blur();
+                    }}
+                    placeholder="0501234567"
+                    dir="ltr"
+                    inputMode="tel"
+                    aria-label={`טלפון של ${user.name}`}
+                    className="text-left text-sm h-10 font-mono flex-1"
+                    disabled={phoneMutation.isPending}
+                  />
+                </div>
+                <p className="mt-2 text-xs text-slate-500 leading-snug">{formatModulesSummary(user.modules)}</p>
+                <div className="mt-3 pt-3 border-t border-slate-100">{renderActions(user, self, blockLocked)}</div>
+              </li>
+            );
+          })
+        )}
+      </ul>
+
+      <div className="hidden md:block bg-white rounded-3xl border border-slate-200 shadow-lg overflow-x-auto">
         <table className="w-full text-sm min-w-[860px]">
           <thead>
             <tr className="bg-slate-50 text-slate-600">
@@ -363,7 +482,7 @@ export default function AdminUsers() {
               <th className="text-right px-4 py-3 font-semibold">אימייל</th>
               <th className="text-right px-4 py-3 font-semibold">טלפון (SMS)</th>
               <th className="text-right px-4 py-3 font-semibold">מודולים</th>
-              <th className="text-right px-4 py-3 font-semibold">תפקיד CRM</th>
+              {SHOW_CRM && <th className="text-right px-4 py-3 font-semibold">תפקיד CRM</th>}
               <th className="text-right px-4 py-3 font-semibold">סטטוס</th>
               <th className="px-4 py-3" />
             </tr>
@@ -433,68 +552,14 @@ export default function AdminUsers() {
                   <td className="px-4 py-3 text-xs text-slate-600 max-w-[10rem] leading-snug">
                     {formatModulesSummary(user.modules)}
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-700 whitespace-nowrap">
-                    {formatCrmRoleLabel(user.crmRole)}
-                  </td>
+                  {SHOW_CRM && (
+                    <td className="px-4 py-3 text-xs text-slate-700 whitespace-nowrap">
+                      {formatCrmRoleLabel(user.crmRole)}
+                    </td>
+                  )}
                   <td className="px-4 py-3">{statusBadge(user)}</td>
                   <td className="px-4 py-3">
-                    <div className="flex gap-1 justify-end flex-wrap">
-                      <button
-                        type="button"
-                        onClick={() => openCrmRole(user)}
-                        className="p-2 rounded-lg hover:bg-sky-50 text-sky-700"
-                        title="תפקיד CRM"
-                        aria-label="תפקיד CRM"
-                      >
-                        <Shield className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openModules(user)}
-                        className="p-2 rounded-lg hover:bg-violet-50 text-violet-700"
-                        title="הרשאות מודולים"
-                        aria-label="הרשאות"
-                      >
-                        <LayoutGrid className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openPassword(user)}
-                        className="p-2 rounded-lg hover:bg-amber-50 text-amber-700"
-                        title="איפוס סיסמה (מנהל)"
-                        aria-label="איפוס סיסמה"
-                      >
-                        <KeyRound className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleBlocked(user)}
-                        aria-disabled={blockLocked}
-                        className={`p-2 rounded-lg transition-colors aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent ${user.blocked ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" : "hover:bg-red-50 text-red-600"}`}
-                        title={blockLocked ? SELF_LOCKOUT_MSG : user.blocked ? "ביטול חסימה" : "חסימה"}
-                        aria-label={user.blocked ? "ביטול חסימה" : "חסימה"}
-                      >
-                        <Ban className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openEdit(user)}
-                        className="p-2 rounded-lg hover:bg-slate-100 text-slate-600"
-                        aria-label="עריכה"
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => confirmDelete(user)}
-                        aria-disabled={self}
-                        className="p-2 rounded-lg hover:bg-red-50 text-red-600 aria-disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:hover:bg-transparent"
-                        title={self ? SELF_LOCKOUT_MSG : "מחיקה"}
-                        aria-label="מחיקה"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
+                    {renderActions(user, self, blockLocked)}
                   </td>
                 </tr>
                 );
@@ -519,9 +584,11 @@ export default function AdminUsers() {
           <li>
             <strong>חסימה</strong> — הנציג נשאר ברשימה; התחברות נחסמת
           </li>
-          <li>
-            <strong>תפקיד CRM</strong> — ללא גישה / משתמש (חיפוש בסיסי) / נציג (דשבורד) / מנהל CRM (ניהול + דוחות)
-          </li>
+          {SHOW_CRM && (
+            <li>
+              <strong>תפקיד CRM</strong> — ללא גישה / משתמש (חיפוש בסיסי) / נציג (דשבורד) / מנהל CRM (ניהול + דוחות)
+            </li>
+          )}
           <li>
             <strong>מודולים</strong> — בחר/י אילו מסכים יופיעו לנציג (למשל רק השתלטות מרחוק)
           </li>

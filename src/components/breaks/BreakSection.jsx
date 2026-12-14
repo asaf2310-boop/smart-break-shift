@@ -65,7 +65,7 @@ export default function BreakSection({
       </div>
 
       {/* Slots grid */}
-      <div className="p-3 sm:p-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3 auto-rows-fr">
+      <div className="p-3 sm:p-5 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3 auto-rows-fr">
         {slots.map((slot, i) => {
           const slotRegs = registrations.filter(r => r.time_slot === slot);
           const isRegistered =

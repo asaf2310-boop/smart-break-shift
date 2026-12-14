@@ -4,6 +4,8 @@ import { motion } from "framer-motion";
 
 import { cn } from "@/lib/utils";
 
+import { getAppTitle } from "@/lib/appTitle";
+
 
 
 export const DEMO_FIELD_CLASS = "login-demo-input text-right";
@@ -142,6 +144,13 @@ export function LoginShell({
 
           >
 
+            {hypCard && (
+              <div className="login-brand" aria-hidden="true">
+                <img src="/pwa/icon-192.png" alt="" width={64} height={64} className="login-brand__logo" />
+                <span className="login-brand__name">{getAppTitle()}</span>
+              </div>
+            )}
+
             <header className="login-shell__card-header">
 
               {hypCard ? (
@@ -221,7 +230,7 @@ export function Field({ icon: Icon, label, children }) {
 
         <Icon className="login-demo-field__icon" aria-hidden />
 
-        <div className="pr-10">{control}</div>
+        {control}
 
       </motion.div>
 

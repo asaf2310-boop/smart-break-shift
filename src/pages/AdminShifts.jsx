@@ -311,7 +311,7 @@ function ConstraintsView({ weekStart, showDeadlinePanel = true }) {
               <p className="text-xs text-slate-400">{shift.time} · אי-זמינות לפי משמרת</p>
             </div>
           </div>
-          <div className="p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className="p-3 sm:p-4 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3">
             {weekDays.map((date, i) => {
               const dateStr = format(date, "yyyy-MM-dd");
               const isHolidayEve = HOLIDAY_EVE_DATES.includes(dateStr);

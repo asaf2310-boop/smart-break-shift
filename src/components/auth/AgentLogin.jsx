@@ -58,7 +58,7 @@ function ProdEmailLogin({ onSuccess }) {
 
 function DemoEmailLogin({ onSuccess }) {
   return (
-    <LoginShell subtitle="התחברות עם אימייל וסיסמה (דמו)" showDemoBadge hypCard>
+    <LoginShell subtitle="כניסה למערכת" showDemoBadge hypCard>
       <EmailPasswordLogin onSuccess={onSuccess} variant="demo" />
     </LoginShell>
   );

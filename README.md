@@ -94,8 +94,6 @@ VITE_DEMO_MODE=true
 | מנהל | `admin@demo.allincenter.co.il` | `Demo-Admin-2026` |
 | נציג | `agent@demo.allincenter.co.il` | `Demo-Agent-2026` |
 
-(ב-APK הישן עובדים גם `admin@demo.local` / `agent@demo.local` עם אותן סיסמאות.)
-
 **בנייה:** דרוש JDK 21 ו-Android SDK (משתנה `ANDROID_HOME` או `android/local.properties`).
 
 ```powershell
