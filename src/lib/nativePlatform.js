@@ -1,4 +1,5 @@
 import { Capacitor } from "@capacitor/core";
+import { workforceDemoEnabled } from "@/constants/edition";
 
 /** True when running inside the Capacitor Android/iOS shell (APK). */
 export const isNativeApp = Capacitor.isNativePlatform();
@@ -34,7 +35,7 @@ export async function initNativeShell() {
     const { StatusBar, Style } = await import("@capacitor/status-bar");
     await StatusBar.setOverlaysWebView({ overlay: false });
     await StatusBar.setStyle({ style: Style.Light });
-    await StatusBar.setBackgroundColor({ color: "#8f38e5" });
+    await StatusBar.setBackgroundColor({ color: workforceDemoEnabled ? "#f5f7fa" : "#8f38e5" });
   } catch (error) {
     console.warn("[native] status bar init failed", error);
   }

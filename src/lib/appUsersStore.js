@@ -1,10 +1,15 @@
 import { demoModeEnabled } from "@/api/demoMode";
 import { DEFAULT_AGENT_MODULES } from "@/constants/agentModules";
+import { workforceDemoEnabled } from "@/constants/edition";
+import { WORKFORCE_SEED_USERS } from "@/lib/workforceSeed";
 import { CRM_ROLES, normalizeCrmRole } from "@/lib/crmRoles";
 
-export const APP_USERS_STORAGE_KEY = "app-users-v1";
+/** The workforce demo keeps its own keys: older visitors must not see the previous roster. */
+export const APP_USERS_STORAGE_KEY = workforceDemoEnabled
+  ? "aic-workforce-demo-users-v1"
+  : "app-users-v1";
 
-const DEMO_SEED_USERS = [
+const FULL_DEMO_SEED_USERS = [
   { id: "user_demo_01", email: "agent01@demo.local", name: "נציג 01", active: true, blocked: false, needsPasswordSetup: true, password: null, isAdmin: true, crmRole: CRM_ROLES.MANAGER, modules: [...DEFAULT_AGENT_MODULES] },
   { id: "user_demo_02", email: "agent02@demo.local", name: "נציג 02", active: true, blocked: false, needsPasswordSetup: true, password: null, isAdmin: false, crmRole: CRM_ROLES.AGENT, modules: [...DEFAULT_AGENT_MODULES] },
   { id: "user_demo_03", email: "agent03@demo.local", name: "נציג 03", active: true, blocked: false, needsPasswordSetup: true, password: null, isAdmin: false, crmRole: CRM_ROLES.USER, modules: [...DEFAULT_AGENT_MODULES] },
@@ -16,13 +21,23 @@ const DEMO_SEED_USERS = [
  * Fixed test accounts for client demos / the Android demo APK (demo mode only —
  * data lives in the browser's localStorage, never in Supabase).
  */
-export const DEMO_TEST_ACCOUNTS = [
+export const DEMO_TEST_ACCOUNTS = workforceDemoEnabled ? [] : [
   // demo.allincenter.co.il client demo (the subdomain has no MX: nothing is ever emailed).
   { id: "user_aic_demo_admin", email: "admin@demo.allincenter.co.il", name: "מנהל דמו", active: true, blocked: false, needsPasswordSetup: false, password: "Demo-Admin-2026", isAdmin: true, crmRole: CRM_ROLES.MANAGER, modules: [...DEFAULT_AGENT_MODULES] },
   { id: "user_aic_demo_agent", email: "agent@demo.allincenter.co.il", name: "נציג דמו", active: true, blocked: false, needsPasswordSetup: false, password: "Demo-Agent-2026", isAdmin: false, crmRole: CRM_ROLES.AGENT, modules: [...DEFAULT_AGENT_MODULES] },
 ];
 
-DEMO_SEED_USERS.unshift(...DEMO_TEST_ACCOUNTS);
+const DEMO_SEED_USERS = workforceDemoEnabled
+  ? WORKFORCE_SEED_USERS.map((u) => ({
+      active: true,
+      blocked: false,
+      needsPasswordSetup: false,
+      password: null,
+      crmRole: CRM_ROLES.NONE,
+      modules: [...DEFAULT_AGENT_MODULES],
+      ...u,
+    }))
+  : [...DEMO_TEST_ACCOUNTS, ...FULL_DEMO_SEED_USERS];
 
 function makeId() {
   return `user_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`;

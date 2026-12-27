@@ -1,3 +1,5 @@
+import { workforceDemoEnabled } from "@/constants/edition";
+
 const APP_TITLE = "מערכת ניהול מוקד";
 
 const APP_DESCRIPTION =
@@ -5,12 +7,14 @@ const APP_DESCRIPTION =
 
 /** Build-time override via VITE_APP_TITLE; otherwise production default. */
 export function getAppTitle() {
+  if (workforceDemoEnabled) return "AllInCenter – ניהול משמרות והפסקות";
   const override = String(import.meta.env.VITE_APP_TITLE ?? "").trim();
   if (override) return override;
   return APP_TITLE;
 }
 
 function getAppDescription() {
+  if (workforceDemoEnabled) return "ניהול משמרות והפסקות למוקדים – כל המוקד במקום אחד.";
   return APP_DESCRIPTION;
 }
 

@@ -61,6 +61,7 @@ function mapDemoRow(u) {
     name: u.name,
     active: u.active !== false,
     blocked: u.blocked === true,
+    isAdmin: u.isAdmin === true,
     needsPasswordSetup: u.needsPasswordSetup === true,
     password: u.password || null,
     modules: Array.isArray(u.modules) ? u.modules : [...DEFAULT_AGENT_MODULES],
