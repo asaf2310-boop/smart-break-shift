@@ -2,40 +2,27 @@ import { Link } from "react-router-dom";
 import { addDays } from "date-fns";
 import { CalendarCheck2, CalendarClock, CalendarDays, CheckCircle2, ChevronLeft, ClipboardList, Coffee, LogOut, Palmtree } from "lucide-react";
 import { groupVacationRequests } from "@/lib/vacationRequestGrouping";
-import { useConstraintsWindow, useMe, useNow, useSubmissions, useTeamStatus, useWeekShifts } from "./data";
+import { useConstraintsWindow, useMe, useSubmissions, useTeamStatus, useWeekShifts } from "./data";
 import {
   BREAKS,
   STATUS,
   clockLabel,
   countLabel,
   deadlineLabel,
-  durationLabel,
   firstName,
   greeting,
   longDate,
-  nowMinutes,
   rangeLabel,
   slotEnd,
   slotPhase,
   slotStart,
   sortBySlot,
-  toMinutes,
   weekRange,
 } from "./domain";
+import { BreakCountdown, Hero } from "./ManagerUI";
 import { Avatar, EmptyState, ErrorState, IconTile, SectionTitle, Segments, Skeleton, Time } from "./ui";
 
-/** Minutes and seconds left of a running break. Ticks every second, so it is mounted only then. */
-function BreakClock({ slot, className }) {
-  const now = useNow(1);
-  const seconds = Math.max(0, Math.ceil((toMinutes(slotEnd(slot)) - nowMinutes(now)) * 60));
-  return (
-    <span role="timer" aria-label={`נותרו ${durationLabel(seconds / 60)}`} className={className}>
-      <Time>
-        {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
-      </Time>
-    </span>
-  );
-}
+const LEAD_TONE = { working: "mint", break: "amber" };
 
 export function OnBreakList({ people }) {
   return (
@@ -50,7 +37,7 @@ export function OnBreakList({ people }) {
                 {BREAKS[status.current.break_type].label} · חזרה ב־<Time>{slotEnd(status.current.time_slot)}</Time>
               </small>
             </span>
-            <BreakClock slot={status.current.time_slot} className="wf-timeleft" />
+            <BreakCountdown slot={status.current.time_slot} type={status.current.break_type} />
           </Link>
         </li>
       ))}
@@ -120,6 +107,7 @@ export default function ManagerHome() {
     nextSlot && {
       key: "break",
       icon: Coffee,
+      tone: "mint",
       time: slotStart(nextSlot),
       title: `יציאה ל${BREAKS[together[0].break_type].label}`,
       text: together.map((r) => firstName(r.agent_name)).join(", "),
@@ -128,6 +116,7 @@ export default function ManagerHome() {
     firstEnd && {
       key: "end",
       icon: LogOut,
+      tone: "soft",
       time: firstEnd,
       title: "סיום משמרת",
       text: countLabel(ending.filter((p) => p.status.shift.end === firstEnd).length, "נציג אחד", "נציגים"),
@@ -136,6 +125,7 @@ export default function ManagerHome() {
     nextOff && {
       key: "off",
       icon: Palmtree,
+      tone: "amber",
       title: `חופשה: ${nextOff.agentName}`,
       text: rangeLabel(nextOff.startDate, nextOff.endDate),
       to: "/admin/shifts?tab=timeoff",
@@ -143,33 +133,21 @@ export default function ManagerHome() {
   ].filter(Boolean);
 
   return (
-    <div className="wf-stack">
-      <div className="wf-greeting">
-        <p>
-          {longDate(today)} · <Time>{clockLabel(now)}</Time>
-        </p>
-        <h1>
-          {greeting(now)}, {firstName(name)}
-        </h1>
-      </div>
-      <div className="wf-cols">
-        <div className="wf-stack wf-stack--home">
-          <section className="wf-ink wf-hero" aria-label="מצב הצוות עכשיו">
-            <div className="wf-hero__head">
-              <h2>מצב המוקד</h2>
-              <span>{countLabel(people.length, "נציג אחד בצוות", "נציגים בצוות")}</span>
-            </div>
-            <div className="wf-legend wf-stats">
-              {lead.map((g) => (
-                <Link key={g.key} to={`/admin/users?status=${g.key}`}>
-                  <b>{g.count}</b>
-                  <span>
-                    <i style={{ "--c": g.color }} aria-hidden="true" />
-                    {g.label}
-                  </span>
-                </Link>
-              ))}
-            </div>
+    <div className="wf-stack wf-mhome">
+      <Hero
+        label="מצב הצוות עכשיו"
+        title={`${greeting(now)}, ${firstName(name)}`}
+        sub={
+          <>
+            <CalendarDays aria-hidden />
+            <span>
+              {longDate(today)} · <Time>{clockLabel(now)}</Time>
+            </span>
+          </>
+        }
+        metrics={lead.map((g) => ({ key: g.key, value: g.count, label: g.label, tone: LEAD_TONE[g.key], to: `/admin/users?status=${g.key}` }))}
+        foot={
+          <div className="wf-teambar">
             <Segments
               groups={groups}
               label={groups
@@ -177,18 +155,20 @@ export default function ManagerHome() {
                 .map((g) => `${g.label} ${g.count}`)
                 .join(", ")}
             />
-            {rest.length > 0 && (
-              <div className="wf-legend wf-stats--rest">
-                {rest.map((g) => (
-                  <Link key={g.key} to={`/admin/users?status=${g.key}`}>
-                    <i className={g.hollow ? "is-hollow" : undefined} style={{ "--c": g.color }} aria-hidden="true" />
-                    <span>{g.label}</span>
-                    <b>{g.count}</b>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </section>
+            <div className="wf-teambar__foot">
+              <span>{countLabel(people.length, "נציג אחד בצוות", "נציגים בצוות")}</span>
+              {rest.map((g) => (
+                <Link key={g.key} to={`/admin/users?status=${g.key}`}>
+                  <i className={g.hollow ? "is-hollow" : undefined} style={{ "--c": g.color }} aria-hidden="true" />
+                  {g.label} <b className="wf-num">{g.count}</b>
+                </Link>
+              ))}
+            </div>
+          </div>
+        }
+      />
+      <div className="wf-cols">
+        <div className="wf-stack">
           {pending.length > 0 && (
             <Link className="wf-card wf-row wf-row--link" to="/admin/shifts?tab=timeoff">
               <IconTile icon={Palmtree} tone="amber" />
@@ -210,7 +190,11 @@ export default function ManagerHome() {
             </Link>
           </nav>
           <section aria-labelledby="wf-onbreak">
-            <SectionTitle id="wf-onbreak" action={<Link to="/admin">לכל ההפסקות</Link>}>
+            <SectionTitle id="wf-onbreak" action={
+                <Link to="/admin" className="wf-link">
+                  לכל ההפסקות <ChevronLeft aria-hidden />
+                </Link>
+              }>
               בהפסקה עכשיו
             </SectionTitle>
             {onBreak.length ? (
@@ -251,7 +235,7 @@ export default function ManagerHome() {
               {events.length ? (
                 events.map((e) => (
                   <Link key={e.key} to={e.to} className="wf-row wf-row--link">
-                    <IconTile icon={e.icon} tone="soft" />
+                    <IconTile icon={e.icon} tone={e.tone} />
                     <span className="wf-row__text">
                       <strong>{e.title}</strong>
                       <small>{e.text}</small>

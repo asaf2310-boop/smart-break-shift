@@ -40,18 +40,19 @@ const MANAGER_NAV = [
   { to: "/admin/users", label: "צוות", icon: UsersRound },
 ];
 
-// The new visual language (manager.css, employee.css): every employee screen and these three.
-const MANAGER_SCREENS = ["/admin", "/admin/shifts", "/admin/users"];
+// Every screen inside the frame uses manager.css. These three stop there; the rest add employee.css.
+const BOARD_SCREENS = ["/admin", "/admin/shifts", "/admin/users"];
 
 /** The class sits on <html>, so sheets and menus rendered outside the frame get it too. */
 function useSkin(isManager, pathname) {
-  const on = !isManager || MANAGER_SCREENS.includes(pathname.replace(/(.)\/+$/, "$1"));
+  const board = isManager && BOARD_SCREENS.includes(pathname.replace(/(.)\/+$/, "$1"));
   useLayoutEffect(() => {
     const { classList } = document.documentElement;
-    classList.toggle("wf-m", on);
-    classList.toggle("wf-e", !isManager);
-    return () => classList.remove("wf-m", "wf-e");
-  }, [on, isManager]);
+    classList.add("wf-m");
+    classList.toggle("wf-e", !board);
+    classList.toggle("wf-mgr", isManager);
+    return () => classList.remove("wf-m", "wf-e", "wf-mgr");
+  }, [board, isManager]);
   useEffect(() => {
     // Ready before the first visit, so the text does not change shape on arrival.
     document.fonts?.load?.('600 16px "WFM Text"', "א1");

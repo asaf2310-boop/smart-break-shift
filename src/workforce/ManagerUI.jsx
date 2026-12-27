@@ -1,10 +1,11 @@
+import { Link } from "react-router-dom";
 import { BREAKS, durationLabel, nowMinutes, slotEnd, slotStart, toMinutes } from "./domain";
 import { useNow } from "./data";
 import { Timer } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar, Time } from "./ui";
 
-/* Parts shared by the employee screens and the manager screens for breaks, schedule and team. */
+/* Parts shared by the employee and the manager screens. */
 
 const LINES = Array.from({ length: 34 }, (_, i) => ({ rx: 49 + i * 3.35, ry: 59 + i * 2.8, opacity: 0.32 - i * 0.0085 }));
 
@@ -12,7 +13,7 @@ const LINES = Array.from({ length: 34 }, (_, i) => ({ rx: 49 + i * 3.35, ry: 59 
  * The blue summary panel. `metrics`: { key, value, of, label, tone, onClick, pressed }.
  * A metric with onClick is a filter.
  */
-export function Hero({ title, sub, lead, action, metrics, label, className, children }) {
+export function Hero({ title, sub, lead, action, metrics, foot, label, className, children }) {
   return (
     <section className={cn("wf-mhero", className)} aria-label={label}>
       <svg className="wf-mhero__art" width="170" height="170" viewBox="0 0 170 170" fill="none" stroke="#fff" aria-hidden="true">
@@ -43,6 +44,13 @@ export function Hero({ title, sub, lead, action, metrics, label, className, chil
                 <span>{m.label}</span>
               </>
             );
+            if (m.to) {
+              return (
+                <Link key={m.key} to={m.to}>
+                  {body}
+                </Link>
+              );
+            }
             return m.onClick ? (
               <button key={m.key} type="button" aria-pressed={m.pressed} onClick={m.onClick}>
                 {body}
@@ -53,6 +61,7 @@ export function Hero({ title, sub, lead, action, metrics, label, className, chil
           })}
         </div>
       )}
+      {foot}
     </section>
   );
 }

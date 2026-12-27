@@ -5,12 +5,13 @@ import { getIsraelDateStr } from "@/constants/scheduling";
 import { AUDIT_ACTIONS, readAudit } from "./auditLog";
 import { useToday } from "./data";
 import { clockLabel, countLabel, longDate, relativeDay } from "./domain";
+import { Hero } from "./ManagerUI";
 import { EmptyState, ErrorState, IconTile, SectionTitle, Skeleton, Time } from "./ui";
 
 const GROUPS = [
   { value: "all", label: "הכול" },
-  { value: "breaks", label: "הפסקות", actions: ["admin_create_break_registration", "admin_delete_break_registration"] },
-  { value: "shifts", label: "חופשות וסידור", actions: ["admin_update_vacation_request", "send_schedule_sms"] },
+  { value: "breaks", label: "הפסקות", tone: "mint", actions: ["admin_create_break_registration", "admin_delete_break_registration"] },
+  { value: "shifts", label: "חופשות וסידור", tone: "amber", actions: ["admin_update_vacation_request", "send_schedule_sms"] },
   {
     value: "team",
     label: "צוות",
@@ -20,11 +21,11 @@ const GROUPS = [
 
 const LOOK = {
   admin_update_vacation_request: [Palmtree, "amber"],
-  admin_create_break_registration: [Coffee, "blue"],
+  admin_create_break_registration: [Coffee, "mint"],
   admin_delete_break_registration: [Coffee, "danger"],
   admin_agent_create: [UserPlus, "mint"],
   admin_agent_update: [UserRoundCog, "soft"],
-  admin_agent_modules: [ShieldCheck, "blue"],
+  admin_agent_modules: [ShieldCheck, "purple"],
   admin_agent_block: [UserRoundX, "danger"],
   admin_agent_unblock: [UserRoundCog, "mint"],
   admin_agent_delete: [Trash2, "danger"],
@@ -51,11 +52,23 @@ export default function ManagerAudit() {
   if (isPending) return <Skeleton rows={5} />;
   const total = days.reduce((n, [, rows]) => n + rows.length, 0);
   return (
-    <div className="wf-stack">
-      <div className="wf-title">
-        <h1>יומן ביקורת</h1>
-        <p>{countLabel(total, "פעולה אחת", "פעולות")} של מנהלי המוקד</p>
-      </div>
+    <div className="wf-stack wf-auditlog">
+      <Hero
+        title="יומן ביקורת"
+        label="סיכום הפעולות"
+        sub={
+          <>
+            <ScrollText aria-hidden />
+            {countLabel(total, "פעולה אחת", "פעולות")} של מנהלי המוקד
+          </>
+        }
+        metrics={GROUPS.filter((g) => g.actions).map((g) => ({
+          key: g.value,
+          value: data.filter((row) => g.actions.includes(row.action)).length,
+          label: g.label,
+          tone: g.tone,
+        }))}
+      />
       <div className="wf-filters" role="group" aria-label="סוג פעולה">
         {GROUPS.map((g) => (
           <button key={g.value} type="button" aria-pressed={group === g.value} onClick={() => setGroup(g.value)}>
