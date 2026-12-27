@@ -17,7 +17,7 @@ import {
   isConstraintsSubmissionClosed,
 } from "@/constants/scheduling";
 import { fetchWeekShiftRegistrations } from "@/lib/shiftScheduleQuery";
-import { dayStatus } from "./domain";
+import { dayStatus, shiftHours } from "./domain";
 
 /* ── Clock: one shared timer for the whole app ──────────── */
 
@@ -114,6 +114,34 @@ export function useWeekShifts(weekStart) {
 
 export const useVacations = () =>
   useRows(["vacation-requests", "all"], () => dataClient.entities.VacationRequest.filter({}));
+
+/** The signed-in person's five days of one week, and the sums every screen shows. */
+export function useMyWeek(weekStart) {
+  const { name } = useMe();
+  const now = useNow(30);
+  const shifts = useWeekShifts(weekStart);
+  const vacations = useVacations();
+  const published = shifts.rows.length > 0;
+  const days = getWeekDays(weekStart).map((d) => {
+    const dateStr = formatDateStr(d);
+    return { dateStr, status: dayStatus({ name, dateStr, now, shifts: shifts.rows, vacations: vacations.rows, published }) };
+  });
+  const working = days.filter((d) => d.status.shift);
+  return {
+    days,
+    rows: shifts.rows,
+    published,
+    shifts: working.length,
+    hours: working.reduce((sum, d) => sum + shiftHours(d.status.shift), 0),
+    off: days.filter((d) => d.status.key === "off" || d.status.key === "vacation").length,
+    isPending: shifts.isPending || vacations.isPending,
+    isError: shifts.isError || vacations.isError,
+    refetch: () => {
+      shifts.refetch();
+      vacations.refetch();
+    },
+  };
+}
 
 export function useUnavailabilities(weekStart) {
   const from = formatDateStr(weekStart);

@@ -1,7 +1,7 @@
 /*
- * The three manager screens: breaks, schedule, team.
- * AppShell puts `wf-m` on <html> on those routes only, so their sheets and menus are
- * covered and every other screen keeps the rules in workforce.css.
+ * The manager screens for breaks, schedule and team, and the base of every employee screen
+ * (employee.css adds to it). AppShell puts `wf-m` on <html> on those routes only, so their
+ * sheets and menus are covered and every other screen keeps the rules in workforce.css.
  *
  * Rubik writes the Hebrew, Space Grotesk the digits, times and Latin. Both faces declare the
  * same weight range: browsers join faces by unicode-range only when their ranges are equal.

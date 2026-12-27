@@ -18,7 +18,7 @@ import {
 import { groupVacationRequests, enumerateDateStrs } from "@/lib/vacationRequestGrouping";
 import { useConfirmations, useConstraintsWindow, useSubmissions, useTeam, useToday, useUnavailabilities, useVacations, useWeekShifts } from "./data";
 import { SHIFTS, clockLabel, countLabel, dayName, deadlineLabel, numericDate, rangeLabel, shiftInfo, weekRange, weekRangeYear } from "./domain";
-import { ManagerHero } from "./ManagerUI";
+import { Hero } from "./ManagerUI";
 import ScheduleEditor, { weekAt } from "./ScheduleEditor";
 import { Avatar, Badge, Button, Confirm, EmptyState, ErrorState, Notice, SectionTitle, Segmented, Segments, Sheet, Skeleton, Switch, toast } from "./ui";
 
@@ -393,7 +393,7 @@ export default function ManagerShifts() {
 
   return (
     <div className="wf-stack">
-      <ManagerHero
+      <Hero
         title="סידור עבודה"
         label="סיכום הסידור"
         sub={

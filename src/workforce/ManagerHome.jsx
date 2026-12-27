@@ -2,25 +2,40 @@ import { Link } from "react-router-dom";
 import { addDays } from "date-fns";
 import { CalendarCheck2, CalendarClock, CalendarDays, CheckCircle2, ChevronLeft, ClipboardList, Coffee, LogOut, Palmtree } from "lucide-react";
 import { groupVacationRequests } from "@/lib/vacationRequestGrouping";
-import { useConstraintsWindow, useMe, useSubmissions, useTeamStatus, useWeekShifts } from "./data";
+import { useConstraintsWindow, useMe, useNow, useSubmissions, useTeamStatus, useWeekShifts } from "./data";
 import {
   BREAKS,
   STATUS,
   clockLabel,
   countLabel,
   deadlineLabel,
+  durationLabel,
   firstName,
   greeting,
   longDate,
+  nowMinutes,
   rangeLabel,
   slotEnd,
   slotPhase,
   slotStart,
   sortBySlot,
+  toMinutes,
   weekRange,
 } from "./domain";
-import { BreakClock } from "./EmployeeHome";
 import { Avatar, EmptyState, ErrorState, IconTile, SectionTitle, Segments, Skeleton, Time } from "./ui";
+
+/** Minutes and seconds left of a running break. Ticks every second, so it is mounted only then. */
+function BreakClock({ slot, className }) {
+  const now = useNow(1);
+  const seconds = Math.max(0, Math.ceil((toMinutes(slotEnd(slot)) - nowMinutes(now)) * 60));
+  return (
+    <span role="timer" aria-label={`נותרו ${durationLabel(seconds / 60)}`} className={className}>
+      <Time>
+        {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+      </Time>
+    </span>
+  );
+}
 
 export function OnBreakList({ people }) {
   return (

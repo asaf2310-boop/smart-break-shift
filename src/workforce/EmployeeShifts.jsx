@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { addDays } from "date-fns";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, CalendarDays, Check, Clock, Lock, MessageSquare, Palmtree, Pencil, Plus, X } from "lucide-react";
+import { CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Lock, MessageSquare, Palmtree, Pencil, Plus, X } from "lucide-react";
 import { dataClient } from "@/api/client";
 import { cn } from "@/lib/utils";
 import {
@@ -18,26 +18,27 @@ import {
 import { getNow } from "@/lib/appClock";
 import { readLastPublishedScheduleWeek } from "@/lib/shiftScheduleQuery";
 import { enumerateDateStrs, groupVacationRequests } from "@/lib/vacationRequestGrouping";
-import { useConfirmations, useConstraintsWindow, useMe, useToday, useUnavailabilities, useVacations, useWeekShifts } from "./data";
+import { useConfirmations, useConstraintsWindow, useMe, useMyWeek, useToday, useUnavailabilities, useVacations, useWeekShifts } from "./data";
 import {
   SHIFTS,
   countLabel,
   dayName,
-  dayStatus,
   deadlineLabel,
   isHolidayEve,
   longDate,
   numericDate,
   rangeLabel,
-  shiftHours,
   shiftInfo,
   weekRange,
+  weekRangeYear,
 } from "./domain";
 import Calendar from "./Calendar";
+import { DayRow } from "./EmployeeUI";
+import { Hero } from "./ManagerUI";
 import { Avatar, Badge, Button, Confirm, DateTile, EmptyState, ErrorState, Notice, SectionTitle, Segmented, Sheet, Skeleton, Time, toast } from "./ui";
 
 const TABS = [
-  { value: "shifts", label: "המשמרות שלי" },
+  { value: "shifts", label: "סידור עבודה" },
   { value: "constraints", label: "אילוצים" },
   { value: "timeoff", label: "בקשות חופש" },
 ];
@@ -95,78 +96,72 @@ function TeamDay({ days, rows, today, me }) {
 
 /* ── My shifts ──────────────────────────────────────────── */
 
+const Dates = ({ children }) => (
+  <>
+    <CalendarDays aria-hidden />
+    {children}
+  </>
+);
+const shiftsWeek = (weekStart, week) => (week === "next" ? addDays(weekStart, 7) : weekStart);
+
+function ShiftsHero({ weekStart, week }) {
+  const start = shiftsWeek(weekStart, week);
+  const my = useMyWeek(start);
+  const show = (n) => (my.isPending || !my.published ? "–" : n);
+  return (
+    <Hero
+      title="המשמרות שלי"
+      label="סיכום השבוע שלי"
+      sub={<Dates>{weekRangeYear(start)}</Dates>}
+      action={
+        !my.isPending && (
+          <Badge tone={my.published ? "ok" : "muted"} live>
+            {my.published ? "פורסם" : "טרם פורסם"}
+          </Badge>
+        )
+      }
+      metrics={[
+        { key: "shifts", value: show(my.shifts), label: my.shifts === 1 ? "משמרת" : "משמרות" },
+        { key: "hours", value: show(my.hours), label: "שעות עבודה", tone: "mint" },
+        { key: "off", value: show(my.off), label: my.off === 1 ? "יום חופשי" : "ימים חופשיים", tone: "amber" },
+      ]}
+    />
+  );
+}
+
 function MyShifts({ weekStart, week, setWeek }) {
   const { name } = useMe();
-  const { now, today } = useToday();
-  const start = week === "next" ? addDays(weekStart, 7) : weekStart;
-  const shifts = useWeekShifts(start);
-  const vacations = useVacations();
-  if (shifts.isError || vacations.isError) return <ErrorState onRetry={shifts.refetch} />;
-
-  const published = shifts.rows.length > 0;
-  const days = getWeekDays(start).map((d) => {
-    const dateStr = formatDateStr(d);
-    return {
-      dateStr,
-      status: dayStatus({ name, dateStr, now, shifts: shifts.rows, vacations: vacations.rows, published }),
-    };
-  });
-  const working = days.filter((d) => d.status.shift);
-  const hours = working.reduce((sum, d) => sum + shiftHours(d.status.shift), 0);
+  const { today } = useToday();
+  const my = useMyWeek(shiftsWeek(weekStart, week));
+  if (my.isError) return <ErrorState onRetry={my.refetch} />;
+  const next = week === "next";
 
   return (
     <>
-      <Segmented
-        line
-        label="שבוע"
-        value={week}
-        onChange={setWeek}
-        options={[
-          { value: "current", label: "השבוע" },
-          { value: "next", label: "שבוע הבא" },
-        ]}
-      />
-      {shifts.isPending || vacations.isPending ? (
-        <Skeleton hero />
+      <div className="wf-weekhead">
+        <h2>{next ? "שבוע הבא" : "השבוע"}</h2>
+        <button type="button" className="wf-weekswitch" onClick={() => setWeek(next ? "current" : "next")}>
+          {next && <ChevronRight aria-hidden />}
+          {next ? "השבוע" : "שבוע הבא"}
+          {!next && <ChevronLeft aria-hidden />}
+        </button>
+      </div>
+      {my.isPending ? (
+        <Skeleton rows={5} />
       ) : (
-        <>
-          <div className="wf-weekhead">
-            <div>
-              <h2>{weekRange(start)}</h2>
-              {published && (
-                <p>
-                  {countLabel(working.length, "משמרת אחת", "משמרות")}, {hours} שעות
-                </p>
-              )}
-            </div>
-            <Badge tone={published ? "ok" : "muted"}>{published ? "הסידור פורסם" : "טרם פורסם"}</Badge>
-          </div>
-          <div className={cn(published && "wf-cols")}>
-          {published || days.some((d) => d.status.key === "vacation") ? (
-            <ol className="wf-card wf-agenda">
-              {days.map(({ dateStr, status }) => {
-                const isToday = dateStr === today;
-                const s = status.shift;
-                return (
-                  <li key={dateStr} className={cn("wf-row", isToday && "is-today", !s && "is-quiet", dateStr < today && "is-past")}>
-                    <DateTile date={dateStr} active={isToday} />
-                    <span className="wf-row__text">
-                      <strong>{isToday ? `היום, יום ${dayName(dateStr)}` : `יום ${dayName(dateStr)}`}</strong>
-                      <small>
-                        {s
-                          ? s.label
-                          : { vacation: "חופשה מאושרת", unpublished: "טרם פורסם" }[status.key] || "יום חופשי"}
-                      </small>
-                    </span>
-                    {s && (
-                      <Time className="wf-row__time">
-                        {s.start} – {s.end}
-                      </Time>
-                    )}
-                    {status.key === "vacation" && <Badge tone="muted">חופש</Badge>}
-                  </li>
-                );
-              })}
+        <div className={cn(my.published && "wf-cols")}>
+          {my.published || my.days.some((d) => d.status.key === "vacation") ? (
+            <ol className="wf-card wf-list wf-agenda wf-dayrows">
+              {my.days.map((d) => (
+                <DayRow
+                  key={d.dateStr}
+                  {...d}
+                  icons
+                  active={d.dateStr === today}
+                  past={d.dateStr < today}
+                  title={d.dateStr === today ? `היום, יום ${dayName(d.dateStr)}` : `יום ${dayName(d.dateStr)}`}
+                />
+              ))}
             </ol>
           ) : (
             <div className="wf-card">
@@ -175,9 +170,8 @@ function MyShifts({ weekStart, week, setWeek }) {
               </EmptyState>
             </div>
           )}
-          {published && <TeamDay key={week} days={days.map((d) => d.dateStr)} rows={shifts.rows} today={today} me={name} />}
-          </div>
-        </>
+          {my.published && <TeamDay key={week} days={my.days.map((d) => d.dateStr)} rows={my.rows} today={today} me={name} />}
+        </div>
       )}
     </>
   );
@@ -302,9 +296,9 @@ function ConstraintDay({ date, rows, vacation, locked, onToggle, onDayOff, onNot
   );
 }
 
-function Constraints({ weekStart }) {
+/** Everything the constraints tab reads, shared by its panel and its list. */
+function useMyConstraints(weekStart) {
   const { name } = useMe();
-  const queryClient = useQueryClient();
   const start = addDays(weekStart, 7);
   const days = getWeekDays(start);
   const from = formatDateStr(days[0]);
@@ -313,13 +307,58 @@ function Constraints({ weekStart }) {
   const vacations = useVacations();
   const confirmations = useConfirmations(start);
   const win = useConstraintsWindow(start);
+  const mine = all.rows.filter((r) => r.agent_name === name);
+  return {
+    name,
+    start,
+    days,
+    from,
+    to,
+    all,
+    vacations,
+    confirmations,
+    win,
+    mine,
+    mornings: countMorningUnavailableDays(mine, from, to),
+    confirmation: confirmations.rows.find((r) => r.agent_name === name),
+    isPending: all.isPending || confirmations.isPending || vacations.isPending || win.isPending,
+  };
+}
+
+function ConstraintsHero({ weekStart }) {
+  const { name, start, days, vacations, win, mine, mornings, confirmation, isPending } = useMyConstraints(weekStart);
+  const open = days
+    .map(formatDateStr)
+    .filter((d) => !isAgentOnApprovedVacation(name, d, vacations.rows))
+    .flatMap((d) => (isHolidayEve(d) ? ["morning"] : ["morning", "evening"]).map((type) => [d, type]));
+  const free = open.filter(([d, type]) => !mine.some((r) => r.date === d && r.shift_type === type)).length;
+  const show = (n) => (isPending ? "–" : n);
+  return (
+    <Hero
+      title="האילוצים שלי"
+      label="סיכום האילוצים שלי"
+      sub={<Dates>{weekRangeYear(start)}</Dates>}
+      action={
+        !isPending && (
+          <Badge tone={confirmation ? "ok" : win.closed ? "muted" : "warn"} live>
+            {confirmation ? "הוגש" : win.closed ? "נעול" : "טרם הוגש"}
+          </Badge>
+        )
+      }
+      metrics={[
+        { key: "free", value: show(free), of: show(open.length), label: "משמרות פנויות", tone: "mint" },
+        { key: "mornings", value: show(mornings), of: MAX_MORNING_UNAVAILABLE_DAYS_PER_WEEK, label: "בקרים לא זמינים", tone: "amber" },
+      ]}
+    />
+  );
+}
+
+function Constraints({ weekStart }) {
+  const queryClient = useQueryClient();
+  const { name, start, days, from, to, all, vacations, confirmations, win, mine, mornings, confirmation, isPending } = useMyConstraints(weekStart);
   const [editing, setEditing] = useState(false);
   const [review, setReview] = useState(false);
-
-  const mine = all.rows.filter((r) => r.agent_name === name);
-  const confirmation = confirmations.rows.find((r) => r.agent_name === name);
   const locked = win.closed || (Boolean(confirmation) && !editing);
-  const mornings = countMorningUnavailableDays(mine, from, to);
   const Entity = dataClient.entities.ShiftUnavailability;
 
   const change = useMutation({
@@ -395,31 +434,22 @@ function Constraints({ weekStart }) {
   });
 
   if (all.isError || confirmations.isError) return <ErrorState onRetry={all.refetch} />;
-  if (all.isPending || confirmations.isPending || vacations.isPending || win.isPending) return <Skeleton hero />;
+  if (isPending) return <Skeleton rows={5} />;
 
   const blockedShifts = mine.length;
   return (
     <>
-      <div className="wf-weekhead">
-        <div>
-          <h2>{weekRange(start)}</h2>
-          <p>
-            {win.closed
-              ? "ההגשה נסגרה"
-              : win.overrideOpen
-                ? "ההגשה נפתחה על ידי המנהל"
-                : `הגשה עד ${deadlineLabel(win.deadline)}`}
-          </p>
+      <div>
+        <div className="wf-section-title">
+          <h2>{locked ? "מה הגשתם" : "מתי אתם זמינים?"}</h2>
+          <small>
+            {mornings}/{MAX_MORNING_UNAVAILABLE_DAYS_PER_WEEK} בקרים לא זמינים
+          </small>
         </div>
-        <Badge tone={confirmation ? "ok" : win.closed ? "muted" : "warn"} icon={confirmation ? Check : win.closed ? Lock : Clock}>
-          {confirmation ? "הוגש" : win.closed ? "נעול" : "טרם הוגש"}
-        </Badge>
-      </div>
-      <div className="wf-section-title">
-        <h2>{locked ? "האילוצים שלי" : "מתי אתם זמינים?"}</h2>
-        <small>
-          {mornings}/{MAX_MORNING_UNAVAILABLE_DAYS_PER_WEEK} בקרים לא זמינים
-        </small>
+        <p className="wf-hint wf-deadline">
+          {win.closed ? <Lock aria-hidden /> : <Clock aria-hidden />}
+          {win.closed ? "ההגשה נסגרה" : win.overrideOpen ? "ההגשה נפתחה על ידי המנהל" : `הגשה עד ${deadlineLabel(win.deadline)}`}
+        </p>
       </div>
       <ol className="wf-card wf-agenda wf-agenda--days">
         {days.map((date) => (
@@ -519,6 +549,29 @@ function RequestCard({ group, onCancel }) {
         )}
       </span>
     </li>
+  );
+}
+
+const byStatus = (groups, status) => groups.filter((g) => g.status === status).length;
+
+function TimeOffHero() {
+  const { name } = useMe();
+  const { today } = useToday();
+  const vacations = useVacations();
+  const groups = groupVacationRequests(vacations.rows.filter((v) => v.agent_name === name && v.date >= today));
+  const pending = byStatus(groups, "pending");
+  const show = (n) => (vacations.isPending ? "–" : n);
+  return (
+    <Hero
+      title="בקשות חופש"
+      label="סיכום הבקשות שלי"
+      sub={<Dates>{longDate(today)}</Dates>}
+      metrics={[
+        { key: "pending", value: show(pending), label: pending === 1 ? "ממתינה" : "ממתינות", tone: "amber" },
+        { key: "approved", value: show(byStatus(groups, "approved")), label: "אושרו", tone: "mint" },
+        { key: "rejected", value: show(byStatus(groups, "rejected")), label: "נדחו", tone: "low" },
+      ]}
+    />
   );
 }
 
@@ -671,9 +724,9 @@ export default function EmployeeShifts() {
   const week = params.get("week") === "next" ? "next" : "current";
   return (
     <div className="wf-stack">
-      <div className="wf-title">
-        <h1>המשמרות שלי</h1>
-      </div>
+      {tab === "shifts" && <ShiftsHero weekStart={weekStart} week={week} />}
+      {tab === "constraints" && <ConstraintsHero weekStart={weekStart} />}
+      {tab === "timeoff" && <TimeOffHero />}
       <Segmented label="משמרות" value={tab} options={TABS} onChange={(v) => setParams(v === "shifts" ? {} : { tab: v }, { replace: true })} />
       {tab === "shifts" && (
         <MyShifts weekStart={weekStart} week={week} setWeek={(w) => setParams(w === "next" ? { week: w } : {}, { replace: true })} />

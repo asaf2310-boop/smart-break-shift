@@ -149,15 +149,19 @@ export function greeting(now) {
   return h >= 17 && h < 21 ? "ערב טוב" : "לילה טוב";
 }
 
-export function durationLabel(minutes) {
+export function durationLabel(minutes, { full = false } = {}) {
   const m = Math.max(1, Math.ceil(minutes));
   if (m === 1) return "דקה";
   if (m < 60) return `${m} דקות`;
   const h = Math.floor(m / 60);
   const rest = m % 60;
   const hours = h === 1 ? "שעה" : h === 2 ? "שעתיים" : `${h} שעות`;
-  return rest ? `${hours} ו־${rest} דק׳` : hours;
+  if (!rest) return hours;
+  if (full && rest === 1) return `${hours} ודקה`;
+  return `${hours} ו־${rest} ${full ? "דקות" : "דק׳"}`;
 }
+/** "נותרו 5 שעות ו־7 דקות", with the verb that fits the number. */
+export const leftLabel = (minutes) => `${[1, 60].includes(Math.max(1, Math.ceil(minutes))) ? "נותרה" : "נותרו"} ${durationLabel(minutes, { full: true })}`;
 
 export const firstName = (name) => String(name || "").trim().split(/\s+/)[0] || "";
 export const countLabel = (n, one, many) => (n === 1 ? one : `${n} ${many}`);

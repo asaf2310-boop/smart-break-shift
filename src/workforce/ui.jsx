@@ -82,8 +82,8 @@ export function Avatar({ name, size, muted = false }) {
 }
 
 /** Day-of-month square that opens a dated row. */
-export const DateTile = ({ date, active = false }) => (
-  <span className={cn("wf-date", active && "is-today")} aria-hidden="true">
+export const DateTile = ({ date, active = false, tone }) => (
+  <span className={cn("wf-date", active && "is-today", tone && `is-${tone}`)} aria-hidden="true">
     {Number(date.slice(8))}
   </span>
 );

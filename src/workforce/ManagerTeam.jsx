@@ -17,7 +17,7 @@ import {
 } from "@/lib/agentsApi";
 import { useMe, useTeamStatus } from "./data";
 import { BREAKS, STATUS, breaksOf, countLabel, slotEnd, slotPhase, slotStart } from "./domain";
-import { ManagerHero } from "./ManagerUI";
+import { Hero } from "./ManagerUI";
 import { SearchBox } from "./PeoplePicker";
 import { enterDemo, renameInDemoStore } from "./session";
 import { Avatar, Badge, Button, Confirm, EmptyState, ErrorState, Field, IconTile, Notice, SectionTitle, Sheet, Skeleton, Switch, Time, toast } from "./ui";
@@ -340,7 +340,7 @@ export default function ManagerTeam() {
 
   return (
     <div className="wf-stack">
-      <ManagerHero
+      <Hero
         title="הצוות שלי"
         label="מצב הצוות"
         sub={

@@ -18,7 +18,7 @@ import {
 import { useBreakDay, useTeam, useToday, useVacations, useWeekShifts } from "./data";
 import { BREAKS, STATUS, breaksOf, clockLabel, countLabel, dayStatus, longDate, relativeDay, slotEnd, slotPhase, slotStart } from "./domain";
 import Calendar from "./Calendar";
-import { BreakCountdown, Faces, ManagerHero, slotRange } from "./ManagerUI";
+import { BreakCountdown, Faces, Hero, slotRange } from "./ManagerUI";
 import PeoplePicker from "./PeoplePicker";
 import { Avatar, Button, Confirm, EmptyState, ErrorState, Notice, SectionTitle, Segmented, Sheet, Skeleton, Stepper, Switch, Time, toast } from "./ui";
 
@@ -420,7 +420,7 @@ export default function ManagerBreaks() {
 
   return (
     <div className="wf-stack">
-      <ManagerHero
+      <Hero
         title="ניהול הפסקות"
         label="סיכום הפסקות"
         sub={
