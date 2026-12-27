@@ -628,7 +628,7 @@ function TimeOff({ weekStart }) {
         ) : (
           <div className="wf-card">
             <EmptyState icon={Palmtree} title="אין בקשות פתוחות">
-              אפשר לבקש חופש החל מ־{longDate(minDate)}.
+              אפשר לבקש חופש החל מ{longDate(minDate)}.
             </EmptyState>
           </div>
         )}
