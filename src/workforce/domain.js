@@ -69,12 +69,12 @@ export const breaksOf = (registrations, name) =>
 /* ── One status per person ──────────────────────────────── */
 
 export const STATUS = {
-  working: { label: "זמינים", one: "במשמרת", tone: "ok", color: "#52ecff" },
-  break: { label: "בהפסקה", one: "בהפסקה", tone: "violet", color: "#b388ff" },
-  before: { label: "טרם התחילו", one: "לפני המשמרת", tone: "info", color: "#7da2ff" },
-  after: { label: "סיימו משמרת", one: "סיום משמרת", tone: "muted", color: "#8f8bc4" },
-  off: { label: "לא במשמרת", one: "לא במשמרת", tone: "muted", color: "#625d9e" },
-  vacation: { label: "בחופש", one: "בחופש", tone: "warn", color: "#ffb86b" },
+  working: { label: "זמינים", one: "במשמרת", tone: "ok", color: "#66e1c4" },
+  break: { label: "בהפסקה", one: "בהפסקה", tone: "warn", color: "#ffc776" },
+  before: { label: "טרם התחילו", one: "לפני המשמרת", tone: "info", color: "#8b9bff" },
+  after: { label: "סיימו משמרת", one: "סיום משמרת", tone: "muted", color: "#c3cedf" },
+  off: { label: "לא במשמרת", one: "לא במשמרת", tone: "muted", color: "#7d8fab", hollow: true },
+  vacation: { label: "בחופש", one: "בחופש", tone: "muted", color: "#8192b0" },
 };
 
 /**
@@ -147,11 +147,6 @@ export function durationLabel(minutes) {
   const hours = h === 1 ? "שעה" : h === 2 ? "שעתיים" : `${h} שעות`;
   return rest ? `${hours} ו־${rest} דק׳` : hours;
 }
-
-export const hoursClock = (minutes) => {
-  const m = Math.max(0, Math.ceil(minutes));
-  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`;
-};
 
 export const firstName = (name) => String(name || "").trim().split(/\s+/)[0] || "";
 export const countLabel = (n, one, many) => (n === 1 ? one : `${n} ${many}`);

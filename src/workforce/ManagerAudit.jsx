@@ -19,17 +19,17 @@ const GROUPS = [
 ];
 
 const LOOK = {
-  admin_update_vacation_request: [Palmtree, "warn"],
-  admin_create_break_registration: [Coffee, "violet-soft"],
+  admin_update_vacation_request: [Palmtree, "amber"],
+  admin_create_break_registration: [Coffee, "blue"],
   admin_delete_break_registration: [Coffee, "danger"],
-  admin_agent_create: [UserPlus, "ok"],
-  admin_agent_update: [UserRoundCog, "cyan-soft"],
-  admin_agent_modules: [ShieldCheck, "violet-soft"],
+  admin_agent_create: [UserPlus, "mint"],
+  admin_agent_update: [UserRoundCog, "soft"],
+  admin_agent_modules: [ShieldCheck, "blue"],
   admin_agent_block: [UserRoundX, "danger"],
-  admin_agent_unblock: [UserRoundCog, "ok"],
+  admin_agent_unblock: [UserRoundCog, "mint"],
   admin_agent_delete: [Trash2, "danger"],
-  admin_set_password: [KeyRound, "cyan-soft"],
-  send_schedule_sms: [MessageSquare, "cyan-soft"],
+  admin_set_password: [KeyRound, "soft"],
+  send_schedule_sms: [MessageSquare, "soft"],
 };
 
 export default function ManagerAudit() {

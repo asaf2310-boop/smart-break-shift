@@ -21,7 +21,7 @@ import { recordAudit } from "./auditLog";
 import { useTeam, useToday, useUnavailabilities, useVacations, useWeekShifts } from "./data";
 import { clockLabel, countLabel, dayName, isHolidayEve, longDate, numericDate, shiftInfo, weekRange } from "./domain";
 import PeoplePicker from "./PeoplePicker";
-import { Avatar, Badge, Button, Confirm, EmptyState, ErrorState, Notice, Sheet, Skeleton, Switch, Time, Waves, toast } from "./ui";
+import { Avatar, Badge, Button, Confirm, EmptyState, ErrorState, Notice, Sheet, Skeleton, Switch, Time, toast } from "./ui";
 
 const shiftTypes = (dateStr) => (isHolidayEve(dateStr) ? ["holiday_eve"] : ["morning", "evening"]);
 const cellKey = (dateStr, type) => `${dateStr}|${type}`;
@@ -272,28 +272,17 @@ export default function ScheduleEditor({ weekStart, offset }) {
 
   return (
     <div className={cn("wf-stack", (dirty || (!published && total > 0)) && "wf-has-cta")}>
-      <section className="wf-hero wf-hero--summary" aria-label="מצב הסידור">
-        <Waves />
-        <div className="wf-hero__text">
-          <p>{relation}</p>
+      <section className="wf-weekhead" aria-label="מצב הסידור">
+        <div>
           <h2>{weekRange(weekStart)}</h2>
-          <div className="wf-hero__badges">
-            <Badge tone={published ? "on-ok" : "on-warn"} icon={published ? Check : Clock}>
-              {published ? "פורסם" : total ? "טיוטה" : "טרם פורסם"}
-            </Badge>
-            {dirty && published && <Badge tone="on-warn">שינויים שלא פורסמו</Badge>}
-          </div>
+          <p>
+            {countLabel(total, "משמרת אחת", "משמרות")}, {countLabel(new Set(Object.values(map).flat()).size, "נציג אחד", "נציגים")}
+          </p>
         </div>
-        <dl className="wf-hero__stats">
-          <div>
-            <dt>משמרות</dt>
-            <dd>{total}</dd>
-          </div>
-          <div>
-            <dt>נציגים</dt>
-            <dd>{new Set(Object.values(map).flat()).size}</dd>
-          </div>
-        </dl>
+        <div className="wf-weekhead__badges">
+          {dirty && published && <Badge tone="warn">שינויים שלא פורסמו</Badge>}
+          <Badge tone={published ? "ok" : "warn"}>{published ? "פורסם" : total ? "טיוטה" : "טרם פורסם"}</Badge>
+        </div>
       </section>
 
       {clashes.length > 0 && (

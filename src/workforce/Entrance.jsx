@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { BarChart3, ChevronLeft, Loader2, UserRound } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { IconTile, Logo, Waves, toast } from "./ui";
+import { ClockArt, IconTile, Logo, toast } from "./ui";
 import { enterDemo, resetDemo } from "./session";
 
 const ROLES = [
-  { role: "employee", title: "כניסה כנציג", text: "המשמרות וההפסקות שלי", icon: UserRound, tone: "blue" },
-  { role: "manager", title: "כניסה כמנהל", text: "ניהול הצוות וסידור העבודה", icon: BarChart3, tone: "violet" },
+  { role: "employee", title: "כניסה כנציג", text: "הזמנת הפסקה והגשת אילוצים", icon: UserRound, tone: "blue" },
+  { role: "manager", title: "כניסה כמנהל", text: "ניהול הצוות וסידור העבודה", icon: BarChart3, tone: "mint" },
 ];
 
 export default function Entrance() {
@@ -27,21 +27,21 @@ export default function Entrance() {
 
   return (
     <main className="wf-entrance" dir="rtl">
-      <header>
-        <Waves />
-        <div className="wf-entrance__plate">
-          <Logo />
-        </div>
-        <h1>ניהול משמרות והפסקות</h1>
-        <p>כל המוקד במקום אחד</p>
+      <div className="wf-entrance__bar">
+        <Logo />
+        <span className="wf-demo-pill">סביבת דמו</span>
+      </div>
+      <header className="wf-ink wf-entrance__panel">
+        <ClockArt />
+        <h1>
+          ניהול משמרות
+          <br />
+          והפסקות
+        </h1>
+        <p>תכנון שבועי וניהול הצוות בזמן המשמרת</p>
       </header>
       <section aria-labelledby="wf-start">
-        <div className="wf-entrance__title">
-          <h2 id="wf-start">איך תרצו להתחיל?</h2>
-          <span className="wf-demo-pill">
-            <i aria-hidden="true" /> סביבת דמו
-          </span>
-        </div>
+        <h2 id="wf-start">איך תרצו להתנסות?</h2>
         {ROLES.map(({ role, title, text, icon, tone }) => (
           <button
             key={role}
@@ -51,7 +51,7 @@ export default function Entrance() {
             aria-busy={entering === role || undefined}
             disabled={entering !== null && entering !== role}
           >
-            <IconTile icon={icon} tone={tone} size="xl" />
+            <IconTile icon={icon} tone={tone} size="lg" />
             <span>
               <strong>{title}</strong>
               <small>{text}</small>
@@ -60,9 +60,9 @@ export default function Entrance() {
           </button>
         ))}
         <p className="wf-entrance__note">
-          אפשר להחליף תפקיד בכל שלב
+          הנתונים בדמו להמחשה בלבד
           <br />
-          כל הנתונים בדמו הם להמחשה בלבד
+          אפשר להחליף תפקיד בכל שלב
         </p>
       </section>
     </main>

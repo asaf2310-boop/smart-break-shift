@@ -34,20 +34,13 @@ import {
   weekRange,
 } from "./domain";
 import Calendar from "./Calendar";
-import { Avatar, Badge, Button, Confirm, EmptyState, ErrorState, Notice, SectionTitle, Segmented, Sheet, Skeleton, Time, Waves, toast } from "./ui";
+import { Avatar, Badge, Button, Confirm, DateTile, EmptyState, ErrorState, Notice, SectionTitle, Segmented, Sheet, Skeleton, Time, toast } from "./ui";
 
 const TABS = [
   { value: "shifts", label: "המשמרות שלי" },
   { value: "constraints", label: "אילוצים" },
   { value: "timeoff", label: "בקשות חופש" },
 ];
-
-const DateBlock = ({ dateStr, active, tone }) => (
-  <span className={cn("wf-date", tone && `is-${tone}`, active && "is-today")}>
-    <small>{dayName(dateStr)}</small>
-    <strong>{numericDate(dateStr)}</strong>
-  </span>
-);
 
 /* ── The whole team, one day at a time ──────────────────── */
 
@@ -84,8 +77,8 @@ function TeamDay({ days, rows, today, me }) {
                 <ul className="wf-chips">
                   {names.map((n) => (
                     <li key={n} className={cn("wf-chip", n === me && "is-me")}>
-                      {n === me ? "אני" : n}
                       <Avatar name={n} size="xs" />
+                      {n === me ? "אני" : n}
                     </li>
                   ))}
                 </ul>
@@ -124,6 +117,7 @@ function MyShifts({ weekStart, week, setWeek }) {
   return (
     <>
       <Segmented
+        line
         label="שבוע"
         value={week}
         onChange={setWeek}
@@ -136,51 +130,40 @@ function MyShifts({ weekStart, week, setWeek }) {
         <Skeleton hero />
       ) : (
         <>
-          <section className="wf-hero wf-hero--summary" aria-label="סיכום השבוע">
-            <Waves />
-            <div className="wf-hero__text">
-              <p>{week === "next" ? "שבוע הבא" : "השבוע"}</p>
+          <div className="wf-weekhead">
+            <div>
               <h2>{weekRange(start)}</h2>
-              <Badge tone={published ? "on-ok" : "on-muted"} icon={published ? Check : Clock}>
-                {published ? "הסידור פורסם" : "טרם פורסם"}
-              </Badge>
+              {published && (
+                <p>
+                  {countLabel(working.length, "משמרת אחת", "משמרות")}, {hours} שעות
+                </p>
+              )}
             </div>
-            <dl className="wf-hero__stats">
-              <div>
-                <dt>משמרות</dt>
-                <dd>{published ? working.length : "–"}</dd>
-              </div>
-              <div>
-                <dt>שעות</dt>
-                <dd>{published ? hours : "–"}</dd>
-              </div>
-            </dl>
-          </section>
+            <Badge tone={published ? "ok" : "muted"}>{published ? "הסידור פורסם" : "טרם פורסם"}</Badge>
+          </div>
+          <div className={cn(published && "wf-cols")}>
           {published || days.some((d) => d.status.key === "vacation") ? (
-            <ol className="wf-agenda wf-agenda--week wf-agenda--list">
+            <ol className="wf-card wf-agenda">
               {days.map(({ dateStr, status }) => {
                 const isToday = dateStr === today;
                 const s = status.shift;
                 return (
-                  <li key={dateStr} className={cn("wf-card wf-row", isToday && "is-today", !s && "is-quiet", dateStr < today && "is-past")}>
-                    <DateBlock dateStr={dateStr} active={isToday} tone={s ? s.type : status.key} />
+                  <li key={dateStr} className={cn("wf-row", isToday && "is-today", !s && "is-quiet", dateStr < today && "is-past")}>
+                    <DateTile date={dateStr} active={isToday} />
                     <span className="wf-row__text">
-                      <strong>
+                      <strong>{isToday ? `היום, יום ${dayName(dateStr)}` : `יום ${dayName(dateStr)}`}</strong>
+                      <small>
                         {s
                           ? s.label
                           : { vacation: "חופשה מאושרת", unpublished: "טרם פורסם" }[status.key] || "יום חופשי"}
-                      </strong>
-                      {s && (
-                        <small>
-                          <Time>
-                            {s.start} – {s.end}
-                          </Time>{" "}
-                          · {shiftHours(s)} שעות
-                        </small>
-                      )}
+                      </small>
                     </span>
-                    {isToday && <Badge tone="violet">היום</Badge>}
-                    {!isToday && status.key === "vacation" && <Palmtree aria-hidden className="wf-row__glyph" />}
+                    {s && (
+                      <Time className="wf-row__time">
+                        {s.start} – {s.end}
+                      </Time>
+                    )}
+                    {status.key === "vacation" && <Badge tone="muted">חופש</Badge>}
                   </li>
                 );
               })}
@@ -193,6 +176,7 @@ function MyShifts({ weekStart, week, setWeek }) {
             </div>
           )}
           {published && <TeamDay key={week} days={days.map((d) => d.dateStr)} rows={shifts.rows} today={today} me={name} />}
+          </div>
         </>
       )}
     </>
@@ -212,21 +196,22 @@ function ConstraintDay({ date, rows, vacation, locked, onToggle, onDayOff, onNot
 
   if (vacation) {
     return (
-      <li className="wf-card wf-row is-quiet">
-        <DateBlock dateStr={dateStr} />
-        <span className="wf-bar is-vacation" aria-hidden="true" />
+      <li className="wf-row is-quiet">
+        <DateTile date={dateStr} />
         <span className="wf-row__text">
-          <strong>חופשה מאושרת</strong>
+          <strong>יום {dayName(dateStr)}, חופשה מאושרת</strong>
           <small>אין צורך לסמן את היום הזה</small>
         </span>
-        <Palmtree aria-hidden className="wf-row__glyph" />
       </li>
     );
   }
   return (
-    <li className="wf-card wf-constraint">
+    <li className="wf-constraint">
       <div className="wf-constraint__head">
-        <DateBlock dateStr={dateStr} />
+        <span className="wf-constraint__day">
+          <DateTile date={dateStr} />
+          <small>{dayName(dateStr)}</small>
+        </span>
         <div className="wf-constraint__shifts" role="group" aria-label={longDate(dateStr)}>
           {types.map((type) => {
             const row = mine.find((r) => r.shift_type === type);
@@ -415,30 +400,28 @@ function Constraints({ weekStart }) {
   const blockedShifts = mine.length;
   return (
     <>
-      <section className="wf-hero wf-hero--summary" aria-label="הגשת אילוצים">
-        <Waves />
-        <div className="wf-hero__text">
-          <p>שבוע הבא</p>
+      <div className="wf-weekhead">
+        <div>
           <h2>{weekRange(start)}</h2>
-          <div className="wf-hero__sub">
+          <p>
             {win.closed
               ? "ההגשה נסגרה"
               : win.overrideOpen
                 ? "ההגשה נפתחה על ידי המנהל"
                 : `הגשה עד ${deadlineLabel(win.deadline)}`}
-          </div>
-          <Badge tone={confirmation ? "on-ok" : win.closed ? "on-muted" : "on-warn"} icon={confirmation ? Check : win.closed ? Lock : Clock}>
-            {confirmation ? "הוגש" : win.closed ? "נעול" : "טרם הוגש"}
-          </Badge>
+          </p>
         </div>
-      </section>
+        <Badge tone={confirmation ? "ok" : win.closed ? "muted" : "warn"} icon={confirmation ? Check : win.closed ? Lock : Clock}>
+          {confirmation ? "הוגש" : win.closed ? "נעול" : "טרם הוגש"}
+        </Badge>
+      </div>
       <div className="wf-section-title">
         <h2>{locked ? "האילוצים שלי" : "מתי אתם זמינים?"}</h2>
         <small>
           {mornings}/{MAX_MORNING_UNAVAILABLE_DAYS_PER_WEEK} בקרים לא זמינים
         </small>
       </div>
-      <ol className="wf-agenda wf-agenda--week">
+      <ol className="wf-card wf-agenda wf-agenda--days">
         {days.map((date) => (
           <ConstraintDay
             key={formatDateStr(date)}
@@ -454,11 +437,11 @@ function Constraints({ weekStart }) {
       </ol>
       {!win.closed &&
         (locked ? (
-          <Button variant="soft" icon={Pencil} size="lg" onClick={() => setEditing(true)}>
+          <Button variant="outline" icon={Pencil} size="lg" onClick={() => setEditing(true)}>
             עדכון האילוצים
           </Button>
         ) : (
-          <Button size="lg" icon={Check} busy={change.isPending} onClick={() => setReview(true)}>
+          <Button size="lg" busy={change.isPending} onClick={() => setReview(true)}>
             {confirmation ? "סיום העדכון" : "מעבר להגשה"}
           </Button>
         ))}
@@ -517,8 +500,7 @@ const REQUEST = {
 function RequestCard({ group, onCancel }) {
   const s = REQUEST[group.status];
   return (
-    <li className="wf-card wf-row">
-      <span className={cn("wf-bar", `is-${group.status}`)} aria-hidden="true" />
+    <li className="wf-row">
       <span className="wf-row__text">
         <strong>{rangeLabel(group.startDate, group.endDate)}</strong>
         <small>
@@ -620,7 +602,7 @@ function TimeOff({ weekStart }) {
       <section>
         <SectionTitle>בקשות קרובות</SectionTitle>
         {upcoming.length ? (
-          <ul className="wf-agenda wf-agenda--cards">
+          <ul className="wf-card wf-list">
             {upcoming.map((g) => (
               <RequestCard key={g.ids[0]} group={g} onCancel={g.status === "pending" ? () => setCancelling(g) : undefined} />
             ))}
@@ -636,7 +618,7 @@ function TimeOff({ weekStart }) {
       {history.length > 0 && (
         <section>
           <SectionTitle>היסטוריה</SectionTitle>
-          <ul className="wf-agenda wf-agenda--cards">
+          <ul className="wf-card wf-list">
             {history.map((g) => (
               <RequestCard key={g.ids[0]} group={g} />
             ))}
@@ -656,7 +638,7 @@ function TimeOff({ weekStart }) {
       >
         <Calendar from={from} to={to} min={minDate} max={maxDate} marked={marked} onChange={(a, b) => setRange([a, b])} />
         {from && (
-          <Notice tone={fresh.length ? "violet" : "warn"} icon={CalendarDays}>
+          <Notice tone={fresh.length ? "info" : "warn"} icon={CalendarDays}>
             {rangeLabel(from, to || from)}
             {fresh.length < picked.length &&
               (fresh.length ? ` · ${picked.length - fresh.length} מהימים כבר בבקשה קיימת` : " · כבר קיימת בקשה לתאריכים האלה")}

@@ -16,4 +16,4 @@ export function isWorkforceEdition(env = {}) {
 }
 
 export const WORKFORCE_TITLE = "AllInCenter – ניהול משמרות והפסקות";
-export const WORKFORCE_THEME = "#15133e";
+export const WORKFORCE_THEME = "#f5f7fa";

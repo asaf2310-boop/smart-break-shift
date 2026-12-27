@@ -1,39 +1,30 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useId, useRef, useSyncExternalStore } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as SwitchPrimitive from "@radix-ui/react-switch";
-import { AlertTriangle, Check, CheckCircle2, Info, Loader2, Minus, Plus, RefreshCw, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, Loader2, Minus, Plus, RefreshCw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/* ── Artwork ────────────────────────────────────────────── */
-
-const MESH = Array.from({ length: 34 }, (_, i) => ({
-  d: `M-10 ${48 + i * 3}C100 ${275 - i * 4} 190 ${18 + i * 5} 380 ${135 - i * 2}`,
-  opacity: 0.6 - i * 0.014,
-}));
-
-/** The brand's fine-line wave mesh. */
-export function Waves({ className }) {
-  const id = useId();
-  return (
-    <svg className={cn("wf-waves", className)} viewBox="0 0 360 160" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" x2="360" y1="0" y2="0">
-          <stop offset="0" stopColor="#52ecff" />
-          <stop offset=".5" stopColor="#a586ff" />
-          <stop offset="1" stopColor="#d262ff" />
-        </linearGradient>
-      </defs>
-      <g fill="none" stroke={`url(#${id})`} strokeWidth=".55">
-        {MESH.map((line) => (
-          <path key={line.d} d={line.d} opacity={line.opacity} />
-        ))}
-      </g>
-    </svg>
-  );
-}
+/* ── Brand ──────────────────────────────────────────────── */
 
 /** The official logo, whole and unaltered. */
 export const Logo = ({ className }) => <img className={className} src="/workforce/logo.webp" width="530" height="394" alt="AllInCenter" />;
+
+const CLOCK_TICKS = Array.from({ length: 72 }, (_, i) => ({
+  angle: i * 5,
+  inner: i % 6 ? 40 : 54,
+  color: i < 27 ? "#66e1c4" : i < 51 ? "#788bff" : "#354865",
+}));
+
+/** Entrance illustration: a working day read around a clock face. */
+export const ClockArt = () => (
+  <svg viewBox="0 0 240 240" fill="none" strokeLinecap="round" aria-hidden="true">
+    {CLOCK_TICKS.map((t) => (
+      <path key={t.angle} d={`M120 14V${t.inner}`} stroke={t.color} style={{ strokeWidth: 4 }} transform={`rotate(${t.angle} 120 120)`} />
+    ))}
+    <path d="M86 86L120 120L164 96" stroke="#fff" strokeLinejoin="round" style={{ strokeWidth: 5 }} />
+    <circle cx="120" cy="120" r="6" fill="#66e1c4" stroke="#11203a" style={{ strokeWidth: 3 }} />
+  </svg>
+);
 
 /* ── Basics ─────────────────────────────────────────────── */
 
@@ -52,16 +43,16 @@ export function Button({ variant = "primary", size, busy = false, icon: Icon, cl
   );
 }
 
-export function Badge({ tone = "muted", icon: Icon, children, className }) {
+export function Badge({ tone = "muted", icon: Icon, live = false, children }) {
   return (
-    <span className={cn("wf-badge", `wf-tone--${tone}`, className)}>
+    <span className={cn("wf-badge", `wf-tone--${tone}`, live && "is-live")}>
       {Icon && <Icon aria-hidden />}
       {children}
     </span>
   );
 }
 
-export function IconTile({ icon: Icon, tone = "violet", size }) {
+export function IconTile({ icon: Icon, tone = "blue", size }) {
   return (
     <span className={cn("wf-tile", `wf-tile--${tone}`, size && `wf-tile--${size}`)} aria-hidden="true">
       <Icon />
@@ -69,7 +60,7 @@ export function IconTile({ icon: Icon, tone = "violet", size }) {
   );
 }
 
-const AVATAR_TONES = 6;
+const AVATAR_TONES = 3;
 export function Avatar({ name, size, muted = false }) {
   const text = String(name || "");
   const hash = [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
@@ -83,6 +74,13 @@ export function Avatar({ name, size, muted = false }) {
     </span>
   );
 }
+
+/** Day-of-month square that opens a dated row. */
+export const DateTile = ({ date, active = false }) => (
+  <span className={cn("wf-date", active && "is-today")} aria-hidden="true">
+    {Number(date.slice(8))}
+  </span>
+);
 
 /** Keeps "08:00 – 16:00" in reading order inside Hebrew text. */
 export const Time = ({ children, className }) => (
@@ -152,8 +150,8 @@ export function Field({ label, error, children }) {
   );
 }
 
-/** Segmented tabs with arrow-key navigation. */
-export function Segmented({ options, value, onChange, label }) {
+/** Tabs with arrow-key navigation. `line` is the quieter, second-level look. */
+export function Segmented({ options, value, onChange, label, line = false }) {
   const ref = useRef(null);
   const onKeyDown = (e) => {
     // RTL: the left arrow moves to the next tab.
@@ -167,7 +165,7 @@ export function Segmented({ options, value, onChange, label }) {
   };
   const none = !options.some((o) => o.value === value);
   return (
-    <div className="wf-segmented" role="tablist" aria-label={label} ref={ref} onKeyDown={onKeyDown}>
+    <div className={cn("wf-segmented", line && "wf-segmented--line")} role="tablist" aria-label={label} ref={ref} onKeyDown={onKeyDown}>
       {options.map((o, i) => {
         const active = o.value === value;
         return (
@@ -205,7 +203,7 @@ export function EmptyState({ icon: Icon, title, children, action }) {
 export function ErrorState({ onRetry, title = "לא הצלחנו לטעון את הנתונים" }) {
   return (
     <div className="wf-empty" role="alert">
-      <IconTile icon={AlertTriangle} tone="warn" size="lg" />
+      <IconTile icon={AlertTriangle} tone="amber" size="lg" />
       <strong>{title}</strong>
       <p>אפשר לנסות שוב. אם זה חוזר, רעננו את המסך.</p>
       {onRetry && (
@@ -229,89 +227,44 @@ export function Skeleton({ rows = 3, hero = false }) {
   );
 }
 
-/* ── Charts ─────────────────────────────────────────────── */
+/* ── Live state ─────────────────────────────────────────── */
 
-function useDrawOnMount() {
-  const [drawn, setDrawn] = useState(false);
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setDrawn(true));
-    return () => cancelAnimationFrame(frame);
-  }, []);
-  return drawn;
-}
+const TICK_MINUTES = 10;
 
-const R = 52;
-const C = 2 * Math.PI * R;
-
-/** Progress ring. `value` 0–1 is the elapsed part. */
-export function Ring({ value, label, children, tone = "cyan", size }) {
-  const id = useId();
-  const drawn = useDrawOnMount();
-  const v = drawn ? Math.min(1, Math.max(0, value)) : 0;
-  const [from, to] = tone === "violet" ? ["#e6d6ff", "#a565ff"] : ["#73eaf5", "#b790ff"];
+/**
+ * The shift as a rule: one tick per ten minutes, a taller one on every full hour.
+ * All values are minutes since midnight. `breaks` are the person's booked breaks.
+ */
+export function ShiftTimeline({ start, end, now, breaks = [], label }) {
+  const ticks = Array.from({ length: Math.round((end - start) / TICK_MINUTES) + 1 }, (_, i) => start + i * TICK_MINUTES);
+  const live = now > start && now < end;
   return (
-    <div className={cn("wf-ring", size && `wf-ring--${size}`)} role="img" aria-label={label}>
-      <svg viewBox="0 0 120 120" aria-hidden="true">
-        <defs>
-          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor={from} />
-            <stop offset="1" stopColor={to} />
-          </linearGradient>
-        </defs>
-        <circle cx="60" cy="60" r={R} className="wf-ring__track" />
-        {value > 0 && (
-          <circle
-            cx="60"
-            cy="60"
-            r={R}
-            className="wf-ring__bar"
-            stroke={`url(#${id})`}
-            strokeDasharray={C}
-            strokeDashoffset={C * (1 - v)}
-          />
-        )}
-      </svg>
-      <div aria-hidden="true">{children}</div>
+    <div className="wf-ruler" role="img" aria-label={label}>
+      {ticks.map((t) => (
+        <i
+          key={t}
+          className={cn(t % 60 === 0 && "is-hour", t <= now && "is-past", breaks.some((b) => t >= b.start && t < b.end) && "is-break")}
+        />
+      ))}
+      {live && <span className="wf-ruler__now" style={{ left: `${((now - start) / (end - start)) * 100}%` }} />}
     </div>
   );
 }
 
-/** Multi-segment donut. Segments carry a label, so colour is never the only cue. */
-export function Donut({ segments, total, caption }) {
-  const drawn = useDrawOnMount();
-  const visible = segments.filter((s) => s.count > 0);
-  const gap = visible.length > 1 ? 5 : 0;
-  let offset = 0;
+// Beyond this size one segment per person is too thin to count.
+const MAX_SEGMENTS = 24;
+
+/** One segment per person, grouped by state. The legend beside it names every colour. */
+export function Segments({ groups, label, light = false }) {
+  const total = groups.reduce((n, g) => n + g.count, 0);
+  const style = (g) => ({ "--c": g.color });
   return (
-    <div
-      className="wf-ring wf-ring--donut"
-      role="img"
-      aria-label={`${total} ${caption}: ${visible.map((s) => `${s.label} ${s.count}`).join(", ")}`}
-    >
-      <svg viewBox="0 0 120 120" aria-hidden="true">
-        <circle cx="60" cy="60" r={R} className="wf-ring__track" />
-        {visible.map((s) => {
-          const length = (s.count / total) * C;
-          const at = offset;
-          offset += length;
-          return (
-            <circle
-              key={s.key}
-              cx="60"
-              cy="60"
-              r={R}
-              className="wf-ring__segment"
-              stroke={s.color}
-              strokeDasharray={`${drawn ? Math.max(1, length - gap) : 0} ${C}`}
-              strokeDashoffset={-at - gap / 2}
-            />
-          );
-        })}
-      </svg>
-      <div aria-hidden="true">
-        <strong>{total}</strong>
-        <small>{caption}</small>
-      </div>
+    <div className={cn("wf-segments", light && "wf-segments--light")} role="img" aria-label={label}>
+      {groups.flatMap((g) =>
+        total > MAX_SEGMENTS
+          ? g.count > 0 && <i key={g.key} className={cn(g.hollow && "is-hollow")} style={{ ...style(g), flexGrow: g.count }} />
+          : Array.from({ length: g.count }, (_, i) => <i key={`${g.key}${i}`} className={cn(g.hollow && "is-hollow")} style={style(g)} />)
+      )}
     </div>
   );
 }
@@ -327,24 +280,16 @@ export function Capacity({ taken, max }) {
   );
 }
 
-export function Meter({ value, max, label }) {
-  return (
-    <div className="wf-meter" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={max} aria-label={label}>
-      <i style={{ transform: `scaleX(${max ? value / max : 0})` }} />
-    </div>
-  );
-}
-
 /* ── Sheet: bottom sheet on phones, dialog on desktop ───── */
 
-export function Sheet({ open, onClose, title, description, children, footer, wide = false, side = false }) {
+export function Sheet({ open, onClose, title, description, children, footer, side = false }) {
   const openedFrom = useRef(null);
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <Dialog.Portal>
         <Dialog.Overlay className="wf-overlay" />
         <Dialog.Content
-          className={cn("wf-sheet", wide && "wf-sheet--wide", side && "wf-sheet--side")}
+          className={cn("wf-sheet", side && "wf-sheet--side")}
           dir="rtl"
           {...(description ? {} : { "aria-describedby": undefined })}
           onOpenAutoFocus={(e) => {
@@ -438,5 +383,3 @@ export function Toaster() {
     </div>
   );
 }
-
-export const CheckMark = () => <Check aria-hidden className="wf-check" />;

@@ -34,8 +34,8 @@ export async function initNativeShell() {
   try {
     const { StatusBar, Style } = await import("@capacitor/status-bar");
     await StatusBar.setOverlaysWebView({ overlay: false });
-    await StatusBar.setStyle({ style: workforceDemoEnabled ? Style.Dark : Style.Light });
-    await StatusBar.setBackgroundColor({ color: workforceDemoEnabled ? "#15133e" : "#8f38e5" });
+    await StatusBar.setStyle({ style: Style.Light });
+    await StatusBar.setBackgroundColor({ color: workforceDemoEnabled ? "#f5f7fa" : "#8f38e5" });
   } catch (error) {
     console.warn("[native] status bar init failed", error);
   }

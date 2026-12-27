@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { addDays } from "date-fns";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { recordAudit } from "./auditLog";
-import { AlertTriangle, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, LockOpen, Palmtree, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, Clock, Palmtree, X } from "lucide-react";
 import { dataClient } from "@/api/client";
 import { cn } from "@/lib/utils";
 import {
@@ -19,7 +19,7 @@ import { groupVacationRequests, enumerateDateStrs } from "@/lib/vacationRequestG
 import { useConfirmations, useConstraintsWindow, useSubmissions, useTeam, useToday, useUnavailabilities, useVacations, useWeekShifts } from "./data";
 import { SHIFTS, clockLabel, countLabel, dayName, deadlineLabel, numericDate, rangeLabel, shiftInfo, weekRange } from "./domain";
 import ScheduleEditor, { weekAt } from "./ScheduleEditor";
-import { Avatar, Badge, Button, Confirm, EmptyState, ErrorState, Meter, Notice, SectionTitle, Segmented, Sheet, Skeleton, Switch, Waves, toast } from "./ui";
+import { Avatar, Badge, Button, Confirm, EmptyState, ErrorState, Notice, SectionTitle, Segmented, Segments, Sheet, Skeleton, Switch, toast } from "./ui";
 
 const failed = () => toast("לא הצלחנו לשמור. נסו שוב", { tone: "danger" });
 
@@ -95,7 +95,7 @@ function DeadlineSheet({ open, onClose, weekStart, win }) {
               ))}
             </div>
           )}
-          <Notice tone="violet" icon={Clock}>
+          <Notice tone="info" icon={Clock}>
             ההגשה תיסגר ב{deadlineLabel(extended || regular)}
           </Notice>
         </>
@@ -129,23 +129,29 @@ function ConstraintsOverview({ weekStart }) {
   };
   return (
     <>
-      <section className="wf-hero wf-hero--summary" aria-label="הגשת אילוצים">
-        <Waves />
-        <div className="wf-hero__text">
-          <p>שבוע {weekRange(start)}</p>
-          <h2>
-            {submitted.length} מתוך {total} נציגים הגישו אילוצים
-          </h2>
-          <Meter value={submitted.length} max={total} label="התקדמות ההגשה" />
-          <div className="wf-hero__sub">
-            {win.overrideOpen ? "ההגשה פתוחה ללא הגבלה" : win.closed ? "ההגשה נסגרה" : `פתוח עד ${deadlineLabel(win.deadline)}`}
-          </div>
-          <Button variant="glass" size="sm" icon={win.overrideOpen ? LockOpen : Clock} onClick={() => setDeadline(true)}>
+      <section className="wf-card wf-summary" aria-label="הגשת אילוצים">
+        <h2>
+          {submitted.length} מתוך {total} נציגים הגישו אילוצים
+        </h2>
+        <Segments
+          light
+          groups={[
+            { key: "in", count: submitted.length, color: "#1fae8d" },
+            { key: "out", count: missing.length, color: "#d5dce6" },
+          ]}
+          label={`הגישו ${submitted.length}, טרם הגישו ${missing.length}`}
+        />
+        <div className="wf-summary__foot">
+          <span>
+            {weekRange(start)} · {win.overrideOpen ? "פתוח ללא הגבלה" : win.closed ? "ההגשה נסגרה" : `פתוח עד ${deadlineLabel(win.deadline)}`}
+          </span>
+          <button type="button" className="wf-link" onClick={() => setDeadline(true)}>
             שינוי המועד
-          </Button>
+          </button>
         </div>
       </section>
       <Segmented
+        line
         label="סינון"
         value={filter}
         onChange={setFilter}
@@ -156,14 +162,14 @@ function ConstraintsOverview({ weekStart }) {
         ]}
       />
       {shown.length ? (
-        <ul className="wf-people-grid">
+        <ul className="wf-card wf-list">
           {shown.map((name) => {
             const done = submitted.includes(name);
             const notes = rows.rows
               .filter((r) => r.agent_name === name && r.note)
               .sort((a, b) => a.date.localeCompare(b.date) || b.shift_type.localeCompare(a.shift_type));
             return (
-              <li key={name} className="wf-card wf-personcard">
+              <li key={name} className="wf-weekrow">
                 <div className="wf-row">
                   <Avatar name={name} />
                   <span className="wf-row__text">
@@ -273,7 +279,7 @@ function TimeOffQueue({ weekStart }) {
                       <strong>{g.agentName}</strong>
                       <small>{countLabel(g.ids.length, "יום אחד", "ימים")}</small>
                     </span>
-                    <Badge tone="violet" icon={CalendarDays}>
+                    <Badge tone="info">
                       {rangeLabel(g.startDate, g.endDate)}
                     </Badge>
                   </div>
@@ -289,9 +295,9 @@ function TimeOffQueue({ weekStart }) {
                     </Notice>
                   )}
                   {!booked.length && !others.length && (
-                    <Notice tone="ok" icon={Check}>
-                      אין התנגשויות
-                    </Notice>
+                    <p className="wf-clear">
+                      <Check aria-hidden /> אין התנגשויות
+                    </p>
                   )}
                   <div className="wf-personcard__actions">
                     <Button icon={Check} busy={busy && decide.variables.status === "approved"} disabled={decide.isPending} onClick={() => decide.mutate({ group: g, status: "approved" })} aria-label={`אישור החופש של ${g.agentName}`}>
@@ -382,7 +388,6 @@ export default function ManagerShifts() {
             <button type="button" className="wf-icon-btn" onClick={() => go(offset - 1)} aria-label="השבוע הקודם">
               <ChevronRight aria-hidden />
             </button>
-            <span>{weekRange(start)}</span>
             <button type="button" className="wf-icon-btn" onClick={() => go(offset + 1)} aria-label="השבוע הבא">
               <ChevronLeft aria-hidden />
             </button>

@@ -19,7 +19,7 @@ import { useBreakDay, useTeam, useToday, useVacations, useWeekShifts } from "./d
 import { BREAKS, STATUS, breaksOf, clockLabel, dayStatus, longDate, relativeDay, slotEnd, slotPhase, slotStart } from "./domain";
 import { OnBreakList } from "./ManagerHome";
 import PeoplePicker from "./PeoplePicker";
-import { Avatar, Button, Capacity, Confirm, EmptyState, ErrorState, Notice, SectionTitle, Segmented, Sheet, Skeleton, Stepper, Switch, Time, Waves, toast } from "./ui";
+import { Avatar, Button, Capacity, Confirm, EmptyState, ErrorState, Notice, SectionTitle, Segmented, Sheet, Skeleton, Stepper, Switch, Time, toast } from "./ui";
 
 const ADMIN = { skipDeadlineCheck: true, allowNonTodayDate: true, admin: true };
 const errorText = (err) => (err instanceof BreakRegistrationError ? err.message : "לא הצלחנו לשמור. נסו שוב");
@@ -316,18 +316,17 @@ export default function ManagerBreaks() {
       {day.isPending || team.isPending || shifts.isPending ? (
         <Skeleton hero rows={5} />
       ) : (
-        <div className="wf-cols wf-cols--hero-end">
+        <div className="wf-cols wf-cols--slots">
           <div className="wf-stack">
-            <section className="wf-hero wf-hero--stats" aria-label="סיכום הפסקות">
-              <Waves />
-              <dl className="wf-hero__stats">
+            <section className="wf-card wf-figures" aria-label="סיכום הפסקות">
+              <dl>
                 <div>
                   <dt>בהפסקה עכשיו</dt>
                   <dd>{isToday ? onBreak.length : "–"}</dd>
                 </div>
                 <div>
                   <dt>כבר הזמינו</dt>
-                  <dd>
+                  <dd dir="ltr" className="wf-ltr">
                     {booked}
                     <small>/{onShift.length}</small>
                   </dd>
@@ -337,14 +336,14 @@ export default function ManagerBreaks() {
                   <dd>{limits[type]}</dd>
                 </div>
               </dl>
-              <div className="wf-hero__foot">
+              <p>
                 {blocked ? <Lock aria-hidden /> : <LockOpen aria-hidden />}
                 {blocked
                   ? "ההזמנה לנציגים סגורה"
                   : pastDeadline
                     ? "ההזמנה לנציגים פתוחה ידנית"
                     : `נציגים מזמינים עד ${BREAK_REGISTRATION_DEADLINE_HOUR}:00`}
-              </div>
+              </p>
             </section>
             {isToday && onBreak.length > 0 && (
               <section>
@@ -384,7 +383,7 @@ export default function ManagerBreaks() {
                 <History aria-hidden /> {showPast ? "הסתרת שעות שעברו" : `שעות שעברו (${marker})`}
               </button>
             )}
-            <ol className="wf-timeline">
+            <ol className="wf-card wf-timeline">
               {kind.slots.map((s, i) => {
                 if (i < marker && !showPast) return null;
                 const rows = at(s);
@@ -398,11 +397,11 @@ export default function ManagerBreaks() {
                       </li>
                     )}
                     <li>
-                      <button type="button" className={cn("wf-card wf-slotrow", `is-${phase}`, full && "is-full")} onClick={() => patch({ slot: s })}>
+                      <button type="button" className={cn("wf-slotrow", `is-${phase}`, full && "is-full")} onClick={() => patch({ slot: s })}>
                         <span className="wf-slotrow__time">
                           <Time>{slotStart(s)}</Time>
                           <small>
-                            <Time>{slotEnd(s)}</Time>
+                            עד <Time>{slotEnd(s)}</Time>
                           </small>
                         </span>
                         <span className="wf-slotrow__people">
@@ -421,7 +420,7 @@ export default function ManagerBreaks() {
                         </span>
                         <span className="wf-slotrow__cap">
                           <Capacity taken={rows.length} max={limits[type]} />
-                          <small>{full ? "מלא" : seats(rows.length, limits[type])}</small>
+                          <small>{full ? "מלא" : `${rows.length} מתוך ${limits[type]}`}</small>
                         </span>
                       </button>
                     </li>

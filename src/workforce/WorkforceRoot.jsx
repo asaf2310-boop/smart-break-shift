@@ -1,6 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import "@fontsource-variable/heebo/index.css";
 import "./workforce.css";
 import LiveDataSync from "@/components/LiveDataSync";
 import { AgentSessionProvider } from "@/hooks/useAgentSession";

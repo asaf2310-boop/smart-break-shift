@@ -1,40 +1,26 @@
 import { Link } from "react-router-dom";
 import { addDays } from "date-fns";
-import { CalendarCheck2, CalendarClock, CalendarDays, CheckCircle2, ChevronLeft, ClipboardList, Coffee, LogOut, Palmtree, UsersRound } from "lucide-react";
+import { CalendarCheck2, CalendarClock, CalendarDays, CheckCircle2, ChevronLeft, ClipboardList, Coffee, LogOut, Palmtree } from "lucide-react";
 import { groupVacationRequests } from "@/lib/vacationRequestGrouping";
-import { useConstraintsWindow, useMe, useNow, useSubmissions, useTeamStatus, useWeekShifts } from "./data";
+import { useConstraintsWindow, useMe, useSubmissions, useTeamStatus, useWeekShifts } from "./data";
 import {
   BREAKS,
   STATUS,
   clockLabel,
   countLabel,
   deadlineLabel,
-  durationLabel,
   firstName,
   greeting,
   longDate,
-  nowMinutes,
   rangeLabel,
   slotEnd,
   slotPhase,
   slotStart,
   sortBySlot,
-  toMinutes,
   weekRange,
 } from "./domain";
-import { Avatar, Badge, Donut, EmptyState, ErrorState, IconTile, SectionTitle, Skeleton, Time, Waves } from "./ui";
-
-export function TimeLeft({ slot }) {
-  const now = useNow(1);
-  const seconds = Math.max(0, Math.ceil((toMinutes(slotEnd(slot)) - nowMinutes(now)) * 60));
-  return (
-    <span className="wf-timeleft" role="timer" aria-label={`נותרו ${durationLabel(seconds / 60)}`}>
-      <Time>
-        {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
-      </Time>
-    </span>
-  );
-}
+import { BreakClock } from "./EmployeeHome";
+import { Avatar, EmptyState, ErrorState, IconTile, SectionTitle, Segments, Skeleton, Time } from "./ui";
 
 export function OnBreakList({ people }) {
   return (
@@ -49,21 +35,13 @@ export function OnBreakList({ people }) {
                 {BREAKS[status.current.break_type].label} · חזרה ב־<Time>{slotEnd(status.current.time_slot)}</Time>
               </small>
             </span>
-            <TimeLeft slot={status.current.time_slot} />
-            <ChevronLeft aria-hidden />
+            <BreakClock slot={status.current.time_slot} className="wf-timeleft" />
           </Link>
         </li>
       ))}
     </ul>
   );
 }
-
-const ACTIONS = [
-  { to: "/admin", label: "ניהול הפסקות", icon: Coffee, tone: "blue" },
-  { to: "/admin/shifts", label: "סידור עבודה", icon: CalendarDays, tone: "violet" },
-  { to: "/admin/users", label: "ניהול צוות", icon: UsersRound, tone: "teal" },
-  { to: "/admin/shifts?tab=timeoff", label: "אישור בקשות", icon: Palmtree, tone: "amber" },
-];
 
 export default function ManagerHome() {
   const { name } = useMe();
@@ -78,36 +56,30 @@ export default function ManagerHome() {
   if (data.isPending || nextShifts.isPending) return <Skeleton hero rows={4} />;
 
   const count = (key) => people.filter((p) => p.status.key === key).length;
-  const keys = ["working", "break", "before", "after", "vacation", "off"];
-  const segments = keys.map((key) => ({ key, count: count(key), label: STATUS[key].label, color: STATUS[key].color }));
-  const unpublished = count("unpublished");
-  if (unpublished) segments.push({ key: "unpublished", count: unpublished, label: "ללא סידור", color: "#625d9e" });
+  const groups = [
+    ...["working", "break", "vacation", "before", "after", "off"].map((key) => ({ key, count: count(key), ...STATUS[key] })),
+    { key: "unpublished", count: count("unpublished"), label: "ללא סידור", color: STATUS.off.color, hollow: true },
+  ];
+  // The three figures a shift lead asks for first; any other state follows only when someone is in it.
+  const lead = groups.slice(0, 3);
+  const rest = groups.slice(3).filter((g) => g.count > 0);
 
   const active = new Set(data.team.names);
   const pending = groupVacationRequests(vacations.filter((v) => v.status === "pending" && active.has(v.agent_name)));
   const published = nextShifts.rows.length > 0;
   const tasks = [
-    pending.length && {
-      to: "/admin/shifts?tab=timeoff",
-      icon: Palmtree,
-      tone: "warn",
-      title: countLabel(pending.length, "בקשת חופש אחת לאישור", "בקשות חופש לאישור"),
-      text: pending.map((g) => firstName(g.agentName)).slice(0, 3).join(", "),
-      count: pending.length,
-    },
     submissions.missing.length > 0 &&
       !published && {
         to: "/admin/shifts?tab=constraints",
         icon: ClipboardList,
-        tone: "violet-soft",
+        tone: "blue",
         title: countLabel(submissions.missing.length, "נציג אחד טרם הגיש אילוצים", "נציגים טרם הגישו אילוצים"),
         text: win.closed ? "ההגשה נסגרה" : win.overrideOpen ? "ההגשה פתוחה" : `עד ${deadlineLabel(win.deadline)}`,
-        count: submissions.missing.length,
       },
     !published && {
       to: "/admin/shifts?tab=next",
       icon: CalendarClock,
-      tone: "cyan-soft",
+      tone: "blue",
       title: "הסידור לשבוע הבא לא פורסם",
       text: weekRange(nextWeek),
     },
@@ -166,32 +138,61 @@ export default function ManagerHome() {
         </h1>
       </div>
       <div className="wf-cols">
-        <div className="wf-stack">
-          <section className="wf-hero wf-hero--team" aria-label="מצב הצוות עכשיו">
-            <Waves />
-            <Donut segments={segments} total={people.length} caption="נציגים בצוות" />
-            <ul className="wf-legend">
-              {segments
-                .filter((s) => s.count > 0 || s.key === "working" || s.key === "break")
-                .map((s) => (
-                  <li key={s.key}>
-                    <Link to={`/admin/users?status=${s.key}`}>
-                      <i style={{ background: s.color }} aria-hidden="true" />
-                      <span>{s.label}</span>
-                      <b>{s.count}</b>
-                      <ChevronLeft aria-hidden />
-                    </Link>
-                  </li>
+        <div className="wf-stack wf-stack--home">
+          <section className="wf-ink wf-hero" aria-label="מצב הצוות עכשיו">
+            <div className="wf-hero__head">
+              <h2>מצב המוקד</h2>
+              <span>{countLabel(people.length, "נציג אחד בצוות", "נציגים בצוות")}</span>
+            </div>
+            <div className="wf-legend wf-stats">
+              {lead.map((g) => (
+                <Link key={g.key} to={`/admin/users?status=${g.key}`}>
+                  <b>{g.count}</b>
+                  <span>
+                    <i style={{ "--c": g.color }} aria-hidden="true" />
+                    {g.label}
+                  </span>
+                </Link>
+              ))}
+            </div>
+            <Segments
+              groups={groups}
+              label={groups
+                .filter((g) => g.count > 0)
+                .map((g) => `${g.label} ${g.count}`)
+                .join(", ")}
+            />
+            {rest.length > 0 && (
+              <div className="wf-legend wf-stats--rest">
+                {rest.map((g) => (
+                  <Link key={g.key} to={`/admin/users?status=${g.key}`}>
+                    <i className={g.hollow ? "is-hollow" : undefined} style={{ "--c": g.color }} aria-hidden="true" />
+                    <span>{g.label}</span>
+                    <b>{g.count}</b>
+                  </Link>
                 ))}
-            </ul>
+              </div>
+            )}
           </section>
+          {pending.length > 0 && (
+            <Link className="wf-card wf-row wf-row--link" to="/admin/shifts?tab=timeoff">
+              <IconTile icon={Palmtree} tone="amber" />
+              <span className="wf-row__text">
+                <strong>{countLabel(pending.length, "בקשת חופש אחת לאישור", "בקשות חופש לאישור")}</strong>
+                <small>{pending.map((g) => firstName(g.agentName)).slice(0, 3).join(", ")}</small>
+              </span>
+              <ChevronLeft aria-hidden />
+            </Link>
+          )}
           <nav className="wf-actions" aria-label="פעולות מהירות">
-            {ACTIONS.map(({ to, label, icon, tone }) => (
-              <Link key={to} to={to} className={`is-${tone}`}>
-                <IconTile icon={icon} tone={`${tone}-soft`} />
-                <span>{label}</span>
-              </Link>
-            ))}
+            <Link to="/admin" className="is-lead">
+              <Coffee aria-hidden />
+              <span>ניהול הפסקות</span>
+            </Link>
+            <Link to="/admin/shifts">
+              <CalendarDays aria-hidden />
+              <span>סידור עבודה</span>
+            </Link>
           </nav>
           <section aria-labelledby="wf-onbreak">
             <SectionTitle id="wf-onbreak" action={<Link to="/admin">לכל ההפסקות</Link>}>
@@ -211,7 +212,7 @@ export default function ManagerHome() {
         </div>
         <div className="wf-stack">
           <section aria-labelledby="wf-tasks">
-            <SectionTitle id="wf-tasks">ממתין לטיפול</SectionTitle>
+            <SectionTitle id="wf-tasks">לקראת השבוע הבא</SectionTitle>
             <div className="wf-card wf-list">
               {tasks.length ? (
                 tasks.map((t) => (
@@ -221,12 +222,11 @@ export default function ManagerHome() {
                       <strong>{t.title}</strong>
                       <small>{t.text}</small>
                     </span>
-                    {t.count ? <Badge tone="violet">{t.count}</Badge> : null}
                     <ChevronLeft aria-hidden />
                   </Link>
                 ))
               ) : (
-                <EmptyState icon={CheckCircle2} title="הכול מטופל" />
+                <EmptyState icon={CheckCircle2} title="השבוע הבא מוכן" />
               )}
             </div>
           </section>

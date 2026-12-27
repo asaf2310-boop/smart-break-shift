@@ -15,8 +15,8 @@ import {
 } from "@/lib/breakCapacity";
 import { useBreakDay, useMe, useToday } from "./data";
 import { BREAKS, breaksOf, durationLabel, longDate, nowMinutes, slotEnd, slotPhase, slotStart, toMinutes } from "./domain";
-import { BreakCountdown } from "./EmployeeHome";
-import { Avatar, Badge, Button, Confirm, EmptyState, ErrorState, IconTile, Notice, Ring, Segmented, Sheet, Skeleton, Time, Waves, toast } from "./ui";
+import { BreakClock } from "./EmployeeHome";
+import { Avatar, Badge, Button, Confirm, EmptyState, ErrorState, IconTile, Notice, Segmented, Sheet, Skeleton, Time, toast } from "./ui";
 
 const errorText = (err) =>
   err instanceof BreakRegistrationError ? err.message : "לא הצלחנו לשמור. נסו שוב";
@@ -24,52 +24,52 @@ const errorText = (err) =>
 function CurrentBooking({ booking, kind, phase, now, blocked, onEdit, onCancel }) {
   if (!booking) {
     return (
-      <section className="wf-hero wf-hero--compact" aria-label={kind.label}>
-        <Waves />
-        <div className="wf-hero__text">
-          <p>{kind.label}</p>
-          <h2>עוד לא הזמנתם</h2>
-          <div className="wf-hero__sub">{blocked ? "ההזמנה להיום נסגרה" : "בחרו שעה פנויה מהרשימה"}</div>
+      <section className="wf-card wf-booking" aria-label={kind.label}>
+        <div className="wf-booking__main">
+          <IconTile icon={Coffee} tone="soft" />
+          <div>
+            <h2>עוד לא הזמנתם</h2>
+            <small>{blocked ? "ההזמנה להיום נסגרה" : `${kind.label}: בחרו שעה פנויה`}</small>
+          </div>
         </div>
-        <span className="wf-hero__icon" aria-hidden="true">
-          <Coffee />
-        </span>
       </section>
     );
   }
   const start = toMinutes(slotStart(booking.time_slot));
-  const wait = start - nowMinutes(now);
+  const t = nowMinutes(now);
+  const text = {
+    now: "ההפסקה שלכם עכשיו",
+    past: "ההפסקה הסתיימה",
+    next: `${kind.label}, בעוד ${durationLabel(start - t)}`,
+  }[phase];
   return (
-    <section className="wf-hero wf-hero--compact" aria-label="ההזמנה שלי">
-      <Waves />
-      <div className="wf-hero__text">
-        <p>{kind.label}</p>
-        <h2>
-          <Time>
-            {slotStart(booking.time_slot)} – {slotEnd(booking.time_slot)}
-          </Time>
-        </h2>
-        <div className="wf-hero__sub">
-          {phase === "now" ? "ההפסקה שלכם עכשיו" : phase === "past" ? "ההפסקה הסתיימה" : `מתחילה בעוד ${durationLabel(wait)}`}
+    <section className="wf-card wf-booking" aria-label="ההזמנה שלי">
+      <div className="wf-booking__main">
+        <IconTile icon={phase === "past" ? Check : Coffee} tone={{ now: "amber", past: "soft", next: "mint" }[phase]} />
+        <div>
+          <h2>
+            <Time>
+              {slotStart(booking.time_slot)} – {slotEnd(booking.time_slot)}
+            </Time>
+          </h2>
+          <small>{text}</small>
         </div>
-        {phase === "next" && !blocked && (
-          <div className="wf-hero__actions">
-            <Button variant="glass" size="sm" icon={Pencil} onClick={onEdit}>
-              שינוי
-            </Button>
-            <Button variant="glass" size="sm" icon={X} onClick={onCancel}>
-              ביטול
-            </Button>
-          </div>
-        )}
+        {phase === "now" && <BreakClock slot={booking.time_slot} className="wf-timeleft" />}
       </div>
-      {phase === "now" ? (
-        <BreakCountdown slot={booking.time_slot} minutes={kind.minutes} size="sm" />
-      ) : (
-        <Ring size="sm" tone="violet" value={phase === "past" ? 1 : 0} label={phase === "past" ? "הסתיימה" : "הוזמנה"}>
-          {phase === "past" ? <Check className="wf-ring__icon" /> : <Coffee className="wf-ring__icon" />}
-          <small>{kind.minutes} דקות</small>
-        </Ring>
+      {phase === "now" && (
+        <div className="wf-booking__bar" aria-hidden="true">
+          <i style={{ transform: `scaleX(${Math.min(1, (t - start) / kind.minutes)})` }} />
+        </div>
+      )}
+      {phase === "next" && !blocked && (
+        <div className="wf-booking__actions">
+          <button type="button" onClick={onEdit}>
+            <Pencil aria-hidden /> שינוי
+          </button>
+          <button type="button" onClick={onCancel}>
+            <X aria-hidden /> ביטול
+          </button>
+        </div>
       )}
     </section>
   );
@@ -168,7 +168,7 @@ export default function EmployeeBreaks() {
         }}
         options={Object.values(BREAKS).map((b) => ({ value: b.type, label: b.tab }))}
       />
-      <div className="wf-cols wf-cols--hero-end">
+      <div className="wf-cols wf-cols--slots">
         <div className="wf-stack">
           <CurrentBooking
             booking={booking}
@@ -239,7 +239,7 @@ export default function EmployeeBreaks() {
 
       {selected && (
         <div className="wf-cta">
-          <Button size="lg" icon={Coffee} busy={save.isPending} onClick={() => save.mutate(selected)}>
+          <Button size="lg" busy={save.isPending} onClick={() => save.mutate(selected)}>
             {label}
           </Button>
         </div>
@@ -268,13 +268,13 @@ export default function EmployeeBreaks() {
       >
         {done && (
           <div className="wf-success">
-            <IconTile icon={Check} tone="ok" size="lg" />
+            <IconTile icon={Check} tone="mint" size="lg" />
             <strong>
               <Time>
                 {slotStart(done.slot)} – {slotEnd(done.slot)}
               </Time>
             </strong>
-            <Badge tone="violet">{done.kind.label}</Badge>
+            <Badge tone="muted">{done.kind.label}</Badge>
           </div>
         )}
       </Sheet>

@@ -19,10 +19,9 @@ const UNRELATED_PUBLIC = [
 ];
 
 const SPLASH = `<style>
-.wf-splash{position:fixed;inset:0;display:grid;place-items:center;background:#15133e}
-.wf-splash span{display:grid;place-items:center;width:222px;height:155px;border-radius:39px;background:#fff}
+.wf-splash{position:fixed;inset:0;display:grid;place-items:center;background:${WORKFORCE_THEME}}
 .wf-splash img{width:160px;height:auto}
-</style><div class="wf-splash"><span><img src="/workforce/logo.webp" width="530" height="394" alt="AllInCenter"></span></div>`;
+</style><div class="wf-splash"><img src="/workforce/logo.webp" width="530" height="394" alt="AllInCenter"></div>`;
 
 /**
  * iOS launch images: the same picture as the splash above, so opening from the
@@ -47,7 +46,12 @@ export function workforcePlugin() {
     configResolved(config) {
       outDir = path.resolve(config.root, config.build.outDir);
     },
-    transformIndexHtml(html) {
+    transformIndexHtml(html, { bundle } = {}) {
+      // The two faces every screen needs, so the first text already has its final shape.
+      const fonts = Object.keys(bundle || {})
+        .filter((f) => /(assistant-hebrew|manrope-latin)-wght[^/]*\.woff2$/.test(f))
+        .map((f) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/${f}" />`)
+        .join("\n    ");
       return html
         .replace(/<title>.*?<\/title>/, `<title>${WORKFORCE_TITLE}</title>`)
         .replace(/מערכת ניהול מוקד/g, WORKFORCE_TITLE)
@@ -58,7 +62,7 @@ export function workforcePlugin() {
         .replace("/pwa/apple-touch-icon.png", "/workforce/apple-touch-icon.png")
         .replace(/<link rel="preconnect"[^>]*>\s*/g, "")
         .replace(/<link\s+href="https:\/\/fonts\.googleapis\.com[^>]*>\s*/g, "")
-        .replace("</head>", `  ${STARTUP_IMAGES}\n  </head>`)
+        .replace("</head>", `  ${fonts}\n    ${STARTUP_IMAGES}\n  </head>`)
         .replace('<div id="root"></div>', `<div id="root">${SPLASH}</div>`);
     },
     closeBundle() {

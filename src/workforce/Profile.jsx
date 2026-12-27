@@ -4,7 +4,7 @@ import { CalendarDays, ChevronLeft, ClipboardList, Coffee, Download, LogOut, Pal
 import { useAgentModules } from "@/hooks/useAgentModules";
 import { useDemoActions, useInstall } from "./AppShell";
 import { useMe } from "./data";
-import { Avatar, Confirm, IconTile, SectionTitle, Waves } from "./ui";
+import { Avatar, Confirm, IconTile, SectionTitle } from "./ui";
 
 const Row = ({ icon, tone = "soft", title, text, to, onClick, danger }) => {
   const inner = (
@@ -36,32 +36,31 @@ export default function Profile() {
   const [confirm, setConfirm] = useState(false);
   return (
     <div className="wf-stack">
-      <section className="wf-hero wf-hero--profile">
-        <Waves />
+      <div className="wf-identity">
         <Avatar name={name} size="xl" />
-        <div className="wf-hero__text">
+        <div>
           <h1>{name}</h1>
-          <div className="wf-hero__sub">{isManager ? "ניהול המוקד" : "צוות המוקד"}</div>
+          <p>{isManager ? "ניהול המוקד" : "צוות המוקד"}</p>
         </div>
-      </section>
+      </div>
       <div className="wf-cols">
       <section>
         <SectionTitle>קיצורי דרך</SectionTitle>
         <div className="wf-card wf-list">
           {isManager ? (
             <>
-              <Row icon={Coffee} tone="violet-soft" title="ניהול הפסקות" to="/admin" />
-              <Row icon={CalendarDays} tone="cyan-soft" title="סידור עבודה" to="/admin/shifts" />
-              <Row icon={UsersRound} title="ניהול צוות" to="/admin/users" />
-              <Row icon={ScrollText} tone="warn" title="יומן ביקורת" text="פעולות מנהל אחרונות" to="/admin/security-audit" />
+              <Row icon={Coffee} tone="blue" title="ניהול הפסקות" to="/admin" />
+              <Row icon={CalendarDays} tone="blue" title="סידור עבודה" to="/admin/shifts" />
+              <Row icon={UsersRound} tone="blue" title="ניהול צוות" to="/admin/users" />
+              <Row icon={ScrollText} tone="blue" title="יומן ביקורת" text="פעולות מנהל אחרונות" to="/admin/security-audit" />
             </>
           ) : (
             <>
-              {hasModule("breaks") && <Row icon={Coffee} tone="violet-soft" title="ההפסקות שלי" to="/breaks" />}
+              {hasModule("breaks") && <Row icon={Coffee} tone="blue" title="ההפסקות שלי" to="/breaks" />}
               {hasModule("shifts") && (
                 <>
-                  <Row icon={ClipboardList} tone="cyan-soft" title="הגשת אילוצים" to="/shifts?tab=constraints" />
-                  <Row icon={Palmtree} title="בקשות חופש" to="/shifts?tab=timeoff" />
+                  <Row icon={ClipboardList} tone="blue" title="הגשת אילוצים" to="/shifts?tab=constraints" />
+                  <Row icon={Palmtree} tone="blue" title="בקשות חופש" to="/shifts?tab=timeoff" />
                 </>
               )}
             </>

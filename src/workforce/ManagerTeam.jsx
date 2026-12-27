@@ -178,13 +178,14 @@ function AccessForm({ user, onClose }) {
   );
 }
 
-const Fact = ({ icon, label, children }) => (
+const Fact = ({ icon, label, children, end }) => (
   <div className="wf-row">
     <IconTile icon={icon} tone="soft" />
     <span className="wf-row__text">
       <small>{label}</small>
       <strong>{children}</strong>
     </span>
+    {end}
   </div>
 );
 
@@ -237,7 +238,7 @@ export default function ManagerTeam() {
   const self = user && user.id === session?.userId;
   const badge = (u) =>
     u.isAdmin
-      ? { tone: "violet", label: "ניהול" }
+      ? { tone: "info", label: "ניהול" }
       : u.blocked
         ? { tone: "danger", label: "חסום" }
         : u.key === "unpublished"
@@ -325,15 +326,15 @@ export default function ManagerTeam() {
       )}
 
       {user && !dialog && (
-        <Sheet open side onClose={() => setOpenId(null)} title={user.name} description={user.isAdmin ? "ניהול המוקד" : "צוות המוקד"}>
-          <div className="wf-persona">
-            <Avatar name={user.name} size="xl" muted={user.blocked} />
-            <Badge tone={badge(user).tone}>{badge(user).label}</Badge>
-          </div>
+        <Sheet open side onClose={() => setOpenId(null)} title={
+            <span className="wf-sheet__who">
+              <Avatar name={user.name} muted={user.blocked} /> {user.name}
+            </span>
+          } description={user.isAdmin ? "ניהול המוקד" : "צוות המוקד"}>
           <div className="wf-card wf-list">
             {!user.isAdmin && (
               <>
-                <Fact icon={CalendarDays} label="משמרת היום">
+                <Fact icon={CalendarDays} label="משמרת היום" end={<Badge tone={badge(user).tone}>{badge(user).label}</Badge>}>
                   {shiftText(user) ? <Time>{shiftText(user)}</Time> : user.key === "vacation" ? "חופשה" : "אין"}
                 </Fact>
                 <Fact icon={Coffee} label={user.key === "break" ? "בהפסקה" : "ההפסקה הבאה"}>
@@ -360,13 +361,13 @@ export default function ManagerTeam() {
           </div>
           <div className="wf-actions wf-actions--sheet">
             <button type="button" onClick={() => setDialog("edit")}>
-              <IconTile icon={Pencil} tone="violet-soft" /> עריכת פרטים
+              <Pencil aria-hidden /> עריכת פרטים
             </button>
             <button type="button" onClick={() => setDialog("access")}>
-              <IconTile icon={LayoutGrid} tone="cyan-soft" /> הרשאות
+              <LayoutGrid aria-hidden /> הרשאות
             </button>
             <button type="button" onClick={() => setDialog("password")}>
-              <IconTile icon={KeyRound} tone="soft" /> איפוס סיסמה
+              <KeyRound aria-hidden /> איפוס סיסמה
             </button>
           </div>
           {self ? (

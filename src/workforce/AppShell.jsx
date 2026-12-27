@@ -100,7 +100,7 @@ function DemoMenu({ actions, onReset }) {
   return (
     <Menu.Root dir="rtl" modal={false}>
       <Menu.Trigger className="wf-demo-pill" aria-label="אפשרויות דמו">
-        <i aria-hidden="true" /> דמו <ChevronDown aria-hidden />
+        סביבת דמו <ChevronDown aria-hidden />
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Content className="wf-menu" align="end" sideOffset={8} collisionPadding={12}>

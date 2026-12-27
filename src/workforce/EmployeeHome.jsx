@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { addDays } from "date-fns";
-import { CalendarCheck2, CalendarDays, CalendarX2, Check, ChevronLeft, ClipboardList, Coffee, Palmtree, Sunrise } from "lucide-react";
+import { CalendarDays, CalendarX2, ChevronLeft, ClipboardList, Coffee, Palmtree } from "lucide-react";
 import { formatDateStr } from "@/constants/scheduling";
 import { useAgentModules } from "@/hooks/useAgentModules";
 import { useBreakDay, useConstraintsWindow, useMe, useNow, useSubmissions, useToday, useVacations, useWeekShifts } from "./data";
@@ -9,12 +9,12 @@ import {
   breaksOf,
   clockLabel,
   countLabel,
+  dayName,
   dayStatus,
   deadlineLabel,
   durationLabel,
   firstName,
   greeting,
-  hoursClock,
   longDate,
   nowMinutes,
   rangeLabel,
@@ -25,97 +25,104 @@ import {
   slotStart,
   toMinutes,
 } from "./domain";
-import { cn } from "@/lib/utils";
 import { groupVacationRequests } from "@/lib/vacationRequestGrouping";
-import { Badge, ErrorState, IconTile, Ring, SectionTitle, Skeleton, Time, Waves } from "./ui";
+import { Badge, DateTile, ErrorState, IconTile, SectionTitle, ShiftTimeline, Skeleton, Time } from "./ui";
 
-/** Ticks every second, so it is mounted only while a break is running. */
-export function BreakCountdown({ slot, minutes, size }) {
+/** Minutes and seconds left of a running break. Ticks every second, so it is mounted only then. */
+export function BreakClock({ slot, className }) {
   const now = useNow(1);
-  const left = Math.max(0, toMinutes(slotEnd(slot)) - nowMinutes(now));
-  const seconds = Math.ceil(left * 60);
-  const text = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  const seconds = Math.max(0, Math.ceil((toMinutes(slotEnd(slot)) - nowMinutes(now)) * 60));
   return (
-    <Ring size={size} tone="violet" value={1 - left / minutes} label={`נותרו ${durationLabel(left)} להפסקה`}>
-      <strong>{text}</strong>
-      <small>לסיום ההפסקה</small>
-    </Ring>
+    <span role="timer" aria-label={`נותרו ${durationLabel(seconds / 60)}`} className={className}>
+      <Time>
+        {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+      </Time>
+    </span>
   );
 }
 
-function ShiftHero({ status, now, nextShift, today }) {
+const DAY_OFF = {
+  vacation: ["יום חופשה", "נהנים מהחופש"],
+  unpublished: ["הסידור עוד לא פורסם", "נעדכן כאן כשהמשמרות יתפרסמו"],
+  off: ["יום חופשי", "אין לכם משמרת היום"],
+};
+
+function NextShift({ next, today }) {
+  if (!next) return null;
+  return (
+    <p className="wf-hero__foot wf-hero__foot--line">
+      <span>המשמרת הבאה</span>
+      <b>
+        {relativeDay(next.date, today)}, <Time>{next.info.start}</Time>
+      </b>
+    </p>
+  );
+}
+
+function ShiftHero({ status, now, nextShift, today, mine }) {
   const { key, shift, current } = status;
-  let ring;
-  let title;
-  let sub;
-  let badge;
-  if (shift) {
-    const t = nowMinutes(now);
-    const start = toMinutes(shift.start);
-    const end = toMinutes(shift.end);
-    title = (
-      <Time>
-        {shift.start} – {shift.end}
-      </Time>
-    );
-    sub = shift.label;
-    if (key === "break") {
-      badge = <Badge tone="on-violet">בהפסקה עד {slotEnd(current.time_slot)}</Badge>;
-      ring = <BreakCountdown slot={current.time_slot} minutes={BREAKS[current.break_type].minutes} />;
-    } else if (key === "working") {
-      badge = <Badge tone="on-ok">במשמרת</Badge>;
-      ring = (
-        <Ring value={(t - start) / (end - start)} label={`נותרו ${durationLabel(end - t)} לסיום המשמרת`}>
-          <strong>{hoursClock(end - t)}</strong>
-          <small>שעות לסיום</small>
-        </Ring>
-      );
-    } else if (key === "before") {
-      badge = <Badge tone="on-muted">מתחילה בקרוב</Badge>;
-      ring = (
-        <Ring value={0} label={`המשמרת מתחילה בעוד ${durationLabel(start - t)}`}>
-          <strong>{hoursClock(start - t)}</strong>
-          <small>שעות להתחלה</small>
-        </Ring>
-      );
-    } else {
-      badge = <Badge tone="on-muted">הסתיימה</Badge>;
-      ring = (
-        <Ring value={1} label="המשמרת הסתיימה">
-          <Check className="wf-ring__icon" />
-          <small>סיימתם להיום</small>
-        </Ring>
-      );
-    }
-  } else {
-    const copy = {
-      vacation: ["יום חופשה", "נהנים מהחופש", Palmtree],
-      unpublished: ["הסידור עוד לא פורסם", "נעדכן כאן כשהמשמרות יתפרסמו", CalendarDays],
-      off: [status.weekend ? "סוף שבוע נעים" : "יום חופשי", "אין לכם משמרת היום", Sunrise],
-    }[key];
-    title = copy[0];
-    sub = copy[1];
-    const Icon = copy[2];
-    ring = (
-      <Ring value={0} label={copy[0]}>
-        <Icon className="wf-ring__icon" />
-      </Ring>
+  if (!shift) {
+    const [title, sub] = DAY_OFF[key];
+    return (
+      <section className="wf-ink wf-hero" aria-label="המשמרת שלי היום">
+        <div>
+          <h2 className="wf-hero__title">{status.weekend ? "סוף שבוע נעים" : title}</h2>
+          <p className="wf-hero__sub">{sub}</p>
+        </div>
+        <NextShift next={nextShift} today={today} />
+      </section>
     );
   }
+  const t = nowMinutes(now);
+  const start = toMinutes(shift.start);
+  const end = toMinutes(shift.end);
+  const badge = {
+    working: ["ok", "במשמרת"],
+    break: ["warn", current && `בהפסקה עד ${slotEnd(current.time_slot)}`],
+    before: ["muted", "מתחילה בקרוב"],
+    after: ["muted", "הסתיימה"],
+  }[key];
+  const summary = {
+    working: `נותרו ${durationLabel(end - t)} לסיום`,
+    before: `מתחילה בעוד ${durationLabel(start - t)}`,
+    after: "סיימתם להיום",
+  }[key];
   return (
-    <section className="wf-hero" aria-label="המשמרת שלי היום">
-      <Waves />
-      <div className="wf-hero__text">
-        {badge || <p>המשמרת שלי היום</p>}
-        <h2 className={cn(shift && "is-time")}>{title}</h2>
-        <div className="wf-hero__sub">{sub}</div>
-        {nextShift && (!shift || key === "after") && (
-          <p className="wf-hero__next">
-            הבאה: {relativeDay(nextShift.date, today)}, <Time>{nextShift.info.start}</Time>
-          </p>
-        )}
+    <section className="wf-ink wf-hero" aria-label="המשמרת שלי היום">
+      <div className="wf-hero__head">
+        <h2>{shift.label}</h2>
+        <Badge tone={badge[0]} live={key === "working" || key === "break"}>
+          {badge[1]}
+        </Badge>
       </div>
-      {ring}
+      <p className="wf-span">
+        <Time>{shift.start}</Time>
+        <i aria-hidden="true" />
+        <span className="sr-only">עד</span>
+        <Time>{shift.end}</Time>
+      </p>
+      <ShiftTimeline
+        start={start}
+        end={end}
+        now={t}
+        breaks={mine.map((r) => ({ start: toMinutes(slotStart(r.time_slot)), end: toMinutes(slotEnd(r.time_slot)) }))}
+        label={`ציר המשמרת: עברו ${Math.round(Math.min(1, Math.max(0, (t - start) / (end - start))) * 100)} אחוז${
+          mine.length ? `. הפסקות: ${mine.map((r) => slotStart(r.time_slot)).join(", ")}` : ""
+        }`}
+      />
+      <div className="wf-hero__foot">
+        {key === "break" ? (
+          <span>
+            נותרו <BreakClock slot={current.time_slot} /> לסיום ההפסקה
+          </span>
+        ) : (
+          <span>{summary}</span>
+        )}
+        <span>
+          עכשיו <Time>{clockLabel(now)}</Time>
+        </span>
+      </div>
+      {key === "after" && <NextShift next={nextShift} today={today} />}
     </section>
   );
 }
@@ -127,14 +134,15 @@ function NextBreak({ mine, today, now, status }) {
     const wait = toMinutes(slotStart(next.time_slot)) - nowMinutes(now);
     return (
       <Link className="wf-card wf-row wf-row--link" to="/breaks">
-        <IconTile icon={Coffee} tone="teal-soft" />
+        <IconTile icon={Coffee} tone="mint" />
         <span className="wf-row__text">
-          <small>ההפסקה הבאה</small>
-          <strong>
-            {BREAKS[next.break_type].label} ב־<Time>{slotStart(next.time_slot)}</Time>
-          </strong>
+          <strong>ההפסקה הבאה</strong>
+          <small>
+            {BREAKS[next.break_type].label} · בעוד {durationLabel(wait)}
+          </small>
         </span>
-        <Badge tone="violet">בעוד {durationLabel(wait)}</Badge>
+        <Time className="wf-row__time is-lead">{slotStart(next.time_slot)}</Time>
+        <ChevronLeft aria-hidden />
       </Link>
     );
   }
@@ -143,7 +151,7 @@ function NextBreak({ mine, today, now, status }) {
   if (!missing.length) return null;
   return (
     <Link className="wf-card wf-row wf-row--link" to="/breaks">
-      <IconTile icon={Coffee} tone="teal-soft" />
+      <IconTile icon={Coffee} tone="mint" />
       <span className="wf-row__text">
         <strong>אין הפסקה קרובה</strong>
         <small>אפשר להזמין {missing.map((b) => b.label).join(" או ")}</small>
@@ -219,21 +227,19 @@ export default function EmployeeHome() {
       </div>
 
       <div className="wf-cols">
-        <div className="wf-stack">
-          <ShiftHero status={status} now={now} nextShift={upcoming[0]} today={today} />
+        <div className="wf-stack wf-stack--home">
+          <ShiftHero status={status} now={now} nextShift={upcoming[0]} today={today} mine={showBreaks ? mine : []} />
           {showBreaks && <NextBreak mine={mine} today={today} now={now} status={status} />}
-          <nav className="wf-actions wf-actions--two" aria-label="פעולות מהירות">
+          <nav className="wf-actions" aria-label="פעולות מהירות">
             {showBreaks && (
-              <Link to="/breaks" className="is-blue">
-                <IconTile icon={Coffee} tone="blue-soft" />
-                <ChevronLeft aria-hidden />
+              <Link to="/breaks" className="is-lead">
+                <Coffee aria-hidden />
                 <span>הזמנת הפסקה</span>
               </Link>
             )}
             {showShifts && (
-              <Link to="/shifts" className="is-violet">
-                <IconTile icon={CalendarDays} tone="violet-soft" />
-                <ChevronLeft aria-hidden />
+              <Link to="/shifts">
+                <CalendarDays aria-hidden />
                 <span>המשמרות שלי</span>
               </Link>
             )}
@@ -242,20 +248,20 @@ export default function EmployeeHome() {
 
         {showShifts && (
           <section aria-labelledby="wf-week">
-            <SectionTitle id="wf-week" action={<Link to="/shifts">לכל המשמרות</Link>}>
+            <SectionTitle id="wf-week" action={<Link to="/shifts">לכל השבוע</Link>}>
               השבוע שלי
             </SectionTitle>
             <div className="wf-card wf-list">
               {upcoming.slice(0, 2).map((r) => (
                 <Link key={r.id} to={`/shifts${r.date > formatDateStr(addDays(weekStart, 6)) ? "?week=next" : ""}`} className="wf-row wf-row--link">
-                  <IconTile icon={CalendarCheck2} tone={r.shift_type === "evening" ? "violet-soft" : "cyan-soft"} />
+                  <DateTile date={r.date} />
                   <span className="wf-row__text">
-                    <strong>{r.date === tomorrow ? "מחר" : longDate(r.date)}</strong>
-                    <small>
-                      {r.info.label} · <Time>{r.info.start} – {r.info.end}</Time>
-                    </small>
+                    <strong>{r.date === tomorrow ? `מחר, יום ${dayName(r.date)}` : `יום ${dayName(r.date)}`}</strong>
+                    <small>{r.info.label}</small>
                   </span>
-                  <ChevronLeft aria-hidden />
+                  <Time className="wf-row__time">
+                    {r.info.start} – {r.info.end}
+                  </Time>
                 </Link>
               ))}
               {!upcoming.length && (
@@ -268,7 +274,7 @@ export default function EmployeeHome() {
                 </div>
               )}
               <Link to="/shifts?tab=constraints" className="wf-row wf-row--link">
-                <IconTile icon={ClipboardList} tone={submitted ? "ok" : window_.closed ? "soft" : "warn"} />
+                <IconTile icon={ClipboardList} tone={submitted ? "mint" : window_.closed ? "soft" : "amber"} />
                 <span className="wf-row__text">
                   <strong>אילוצים לשבוע הבא</strong>
                   <small>
@@ -284,7 +290,7 @@ export default function EmployeeHome() {
                 {!submitted && !window_.closed ? <Badge tone="warn">טרם הוגשו</Badge> : <ChevronLeft aria-hidden />}
               </Link>
               <Link to="/shifts?tab=timeoff" className="wf-row wf-row--link">
-                <IconTile icon={Palmtree} tone="soft" />
+                <IconTile icon={Palmtree} tone="blue" />
                 <span className="wf-row__text">
                   <strong>בקשות חופש</strong>
                   <small>
