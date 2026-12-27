@@ -6,50 +6,34 @@ import { cn } from "@/lib/utils";
 
 /* ── Artwork ────────────────────────────────────────────── */
 
+const MESH = Array.from({ length: 34 }, (_, i) => ({
+  d: `M-10 ${48 + i * 3}C100 ${275 - i * 4} 190 ${18 + i * 5} 380 ${135 - i * 2}`,
+  opacity: 0.6 - i * 0.014,
+}));
+
+/** The brand's fine-line wave mesh. */
 export function Waves({ className }) {
   const id = useId();
   return (
-    <svg className={cn("wf-waves", className)} viewBox="0 0 400 220" preserveAspectRatio="none" aria-hidden="true">
+    <svg className={cn("wf-waves", className)} viewBox="0 0 360 160" preserveAspectRatio="none" aria-hidden="true">
       <defs>
-        <linearGradient id={`${id}a`} x1="0" x2="1">
-          <stop offset="0" stopColor="#52ecff" stopOpacity="0" />
-          <stop offset=".5" stopColor="#52ecff" stopOpacity=".75" />
-          <stop offset="1" stopColor="#9851fa" stopOpacity="0" />
-        </linearGradient>
-        <linearGradient id={`${id}b`} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="#9851fa" stopOpacity=".42" />
-          <stop offset="1" stopColor="#6339e8" stopOpacity="0" />
+        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" x2="360" y1="0" y2="0">
+          <stop offset="0" stopColor="#52ecff" />
+          <stop offset=".5" stopColor="#a586ff" />
+          <stop offset="1" stopColor="#d262ff" />
         </linearGradient>
       </defs>
-      <path d="M0 168C70 118 128 206 214 160S338 92 400 132V220H0Z" fill={`url(#${id}b)`} />
-      <path d="M0 192C84 150 150 214 232 180S350 134 400 158V220H0Z" fill={`url(#${id}b)`} />
-      {[0, 9, 18, 27].map((d) => (
-        <path
-          key={d}
-          d={`M0 ${160 + d}C70 ${110 + d} 128 ${198 + d / 2} 214 ${152 + d / 2}S338 ${84 + d} 400 ${124 + d}`}
-          fill="none"
-          stroke={`url(#${id}a)`}
-          strokeWidth={d === 0 ? 1.6 : 0.8}
-          vectorEffect="non-scaling-stroke"
-          opacity={1 - d / 36}
-        />
-      ))}
+      <g fill="none" stroke={`url(#${id})`} strokeWidth=".55">
+        {MESH.map((line) => (
+          <path key={line.d} d={line.d} opacity={line.opacity} />
+        ))}
+      </g>
     </svg>
   );
 }
 
-/** Original artwork, unaltered: the full logo or its mark and wordmark side by side. */
-export function Logo({ compact = false, className }) {
-  if (!compact) {
-    return <img className={className} src="/workforce/logo.webp" width="530" height="394" alt="AllInCenter" />;
-  }
-  return (
-    <span className={cn("wf-logo", className)} role="img" aria-label="AllInCenter">
-      <img src="/workforce/mark.webp" width="428" height="267" alt="" />
-      <img src="/workforce/wordmark.webp" width="514" height="69" alt="" />
-    </span>
-  );
-}
+/** The official logo, whole and unaltered. */
+export const Logo = ({ className }) => <img className={className} src="/workforce/logo.webp" width="530" height="394" alt="AllInCenter" />;
 
 /* ── Basics ─────────────────────────────────────────────── */
 
@@ -264,7 +248,7 @@ export function Ring({ value, label, children, tone = "cyan", size }) {
   const id = useId();
   const drawn = useDrawOnMount();
   const v = drawn ? Math.min(1, Math.max(0, value)) : 0;
-  const [from, to] = tone === "violet" ? ["#d9c2ff", "#9851fa"] : ["#71ede5", "#52ecff"];
+  const [from, to] = tone === "violet" ? ["#e6d6ff", "#a565ff"] : ["#73eaf5", "#b790ff"];
   return (
     <div className={cn("wf-ring", size && `wf-ring--${size}`)} role="img" aria-label={label}>
       <svg viewBox="0 0 120 120" aria-hidden="true">

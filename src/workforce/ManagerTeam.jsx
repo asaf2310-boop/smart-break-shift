@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { recordAudit } from "./auditLog";
 import { Ban, CalendarDays, Coffee, KeyRound, LayoutGrid, Mail, Pencil, Phone, Trash2, UserPlus, UsersRound } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AGENT_MODULES, AGENT_MODULE_IDS, modulesForPicker } from "@/constants/agentModules";
@@ -42,6 +43,7 @@ function PersonForm({ user, others, onClose }) {
       return saved;
     },
     onSuccess: () => {
+      recordAudit(user ? "admin_agent_update" : "admin_agent_create", form.name.trim());
       toast(user ? "הפרטים עודכנו" : "הנציג נוסף לצוות");
       onClose();
       // Keeps the manager's own name current in the header.
@@ -99,6 +101,7 @@ function PasswordForm({ user, onClose }) {
   const save = useMutation({
     mutationFn: () => adminSetManagedAgentPassword(user.id, password, { forceSetup: force }),
     onSuccess: () => {
+      recordAudit("admin_set_password", user.name);
       toast("הסיסמה עודכנה");
       onClose();
     },
@@ -142,6 +145,7 @@ function AccessForm({ user, onClose }) {
   const save = useMutation({
     mutationFn: () => updateManagedAgentModules(user.id, selected),
     onSuccess: () => {
+      recordAudit("admin_agent_modules", user.name, selected.map((id) => AGENT_MODULES[id].label).join(", ") || "ללא גישה");
       toast("ההרשאות עודכנו", { description: "יחולו בכניסה הבאה" });
       onClose();
     },
@@ -195,7 +199,8 @@ export default function ManagerTeam() {
 
   const change = useMutation({
     mutationFn: ({ fn }) => fn(),
-    onSuccess: (_, { message, close }) => {
+    onSuccess: (_, { message, action, close }) => {
+      recordAudit(action, user.name);
       toast(message);
       setDialog(null);
       if (close) setOpenId(null);
@@ -393,9 +398,10 @@ export default function ManagerTeam() {
           confirmLabel={dialog === "delete" ? "מחיקה" : user.blocked ? "ביטול החסימה" : "חסימה"}
           onConfirm={() =>
             dialog === "delete"
-              ? change.mutate({ fn: () => deleteManagedAgent(user.id), message: "הנציג נמחק", close: true })
+              ? change.mutate({ fn: () => deleteManagedAgent(user.id), message: "הנציג נמחק", action: "admin_agent_delete", close: true })
               : change.mutate({
                   fn: () => setManagedAgentBlocked(user.id, !user.blocked),
+                  action: user.blocked ? "admin_agent_unblock" : "admin_agent_block",
                   message: user.blocked ? "החסימה בוטלה" : "הנציג נחסם",
                 })
           }

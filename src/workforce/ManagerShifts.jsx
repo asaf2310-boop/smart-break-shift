@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { addDays } from "date-fns";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { recordAudit } from "./auditLog";
 import { AlertTriangle, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, LockOpen, Palmtree, X } from "lucide-react";
 import { dataClient } from "@/api/client";
 import { cn } from "@/lib/utils";
@@ -16,7 +17,7 @@ import {
 } from "@/constants/scheduling";
 import { groupVacationRequests, enumerateDateStrs } from "@/lib/vacationRequestGrouping";
 import { useConfirmations, useConstraintsWindow, useSubmissions, useTeam, useToday, useUnavailabilities, useVacations, useWeekShifts } from "./data";
-import { SHIFTS, clockLabel, countLabel, dayName, deadlineLabel, numericDate, rangeLabel, weekRange } from "./domain";
+import { SHIFTS, clockLabel, countLabel, dayName, deadlineLabel, numericDate, rangeLabel, shiftInfo, weekRange } from "./domain";
 import ScheduleEditor, { weekAt } from "./ScheduleEditor";
 import { Avatar, Badge, Button, Confirm, EmptyState, ErrorState, Meter, Notice, SectionTitle, Segmented, Sheet, Skeleton, Switch, Waves, toast } from "./ui";
 
@@ -158,8 +159,9 @@ function ConstraintsOverview({ weekStart }) {
         <ul className="wf-people-grid">
           {shown.map((name) => {
             const done = submitted.includes(name);
-            const notes = rows.rows.filter((r) => r.agent_name === name && r.note);
-            const unique = [...new Map(notes.map((r) => [`${r.date}${r.note}`, r])).values()];
+            const notes = rows.rows
+              .filter((r) => r.agent_name === name && r.note)
+              .sort((a, b) => a.date.localeCompare(b.date) || b.shift_type.localeCompare(a.shift_type));
             return (
               <li key={name} className="wf-card wf-personcard">
                 <div className="wf-row">
@@ -184,10 +186,17 @@ function ConstraintsOverview({ weekStart }) {
                     })}
                   </ol>
                 )}
-                {unique.length > 0 && (
-                  <p className="wf-personcard__note">
-                    {unique.map((r) => `${dayName(r.date)}: ${r.note}`).join(" · ")}
-                  </p>
+                {notes.length > 0 && (
+                  <ul className="wf-notes">
+                    {notes.map((r) => (
+                      <li key={r.id}>
+                        <b>
+                          {dayName(r.date)}, {shiftInfo(r.shift_type, r.date).short}
+                        </b>{" "}
+                        {r.note}
+                      </li>
+                    ))}
+                  </ul>
                 )}
               </li>
             );
@@ -218,8 +227,11 @@ function TimeOffQueue({ weekStart }) {
   const decide = useMutation({
     mutationFn: ({ group, status }) =>
       Promise.all(group.ids.map((id) => dataClient.entities.VacationRequest.update(id, { status }))),
-    onSuccess: (_, { group, status }) =>
-      toast(status === "approved" ? "החופש אושר" : "הבקשה נדחתה", { description: `${group.agentName} · ${rangeLabel(group.startDate, group.endDate)}` }),
+    onSuccess: (_, { group, status }) => {
+      const range = rangeLabel(group.startDate, group.endDate);
+      recordAudit("admin_update_vacation_request", group.agentName, `${status === "approved" ? "אושרה" : "נדחתה"} · ${range}`);
+      toast(status === "approved" ? "החופש אושר" : "הבקשה נדחתה", { description: `${group.agentName} · ${range}` });
+    },
     onError: failed,
     onSettled: () => {
       setRejecting(null);

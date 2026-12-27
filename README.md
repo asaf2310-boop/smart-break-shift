@@ -97,6 +97,8 @@ npx vite preview --port 4173 &
 node scripts/e2e-workforce-demo.mjs http://localhost:4173
 ```
 
+יומן הביקורת בדמו (`/admin/security-audit`) נשמר בדפדפן בלבד ומציג רק פעולות של הפסקות, משמרות וצוות. אחרי שינוי לוגו יש להריץ `node scripts/render-workforce-splash.mjs` כדי לרענן את מסכי הפתיחה של iPhone ו־iPad.
+
 ## אפליקציית Android (APK) — הדגמה ללקוח
 
 ה-APK עוטף את אותה אפליקציית ווב עם Capacitor, במצב **דמו** (נתונים פיקטיביים שנשמרים במכשיר בלבד — בלי Supabase ובלי נתוני פרודקשן).

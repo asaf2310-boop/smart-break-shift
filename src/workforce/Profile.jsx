@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, ChevronLeft, ClipboardList, Coffee, Download, LogOut, Palmtree, Repeat2, RotateCcw, UsersRound } from "lucide-react";
+import { CalendarDays, ChevronLeft, ClipboardList, Coffee, Download, LogOut, Palmtree, Repeat2, RotateCcw, ScrollText, UsersRound } from "lucide-react";
 import { useAgentModules } from "@/hooks/useAgentModules";
 import { useDemoActions, useInstall } from "./AppShell";
 import { useMe } from "./data";
@@ -53,6 +53,7 @@ export default function Profile() {
               <Row icon={Coffee} tone="violet-soft" title="ניהול הפסקות" to="/admin" />
               <Row icon={CalendarDays} tone="cyan-soft" title="סידור עבודה" to="/admin/shifts" />
               <Row icon={UsersRound} title="ניהול צוות" to="/admin/users" />
+              <Row icon={ScrollText} tone="warn" title="יומן ביקורת" text="פעולות מנהל אחרונות" to="/admin/security-audit" />
             </>
           ) : (
             <>

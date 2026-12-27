@@ -14,12 +14,17 @@ import EmployeeHome from "./EmployeeHome";
 import EmployeeBreaks from "./EmployeeBreaks";
 import EmployeeShifts from "./EmployeeShifts";
 import ManagerHome from "./ManagerHome";
+import ManagerAudit from "./ManagerAudit";
 import ManagerBreaks from "./ManagerBreaks";
 import ManagerShifts from "./ManagerShifts";
 import ManagerTeam from "./ManagerTeam";
 import Profile from "./Profile";
 import { useMe } from "./data";
 import { EmptyState, Toaster } from "./ui";
+import { followUpdates, trackKeyboard } from "./platform";
+
+trackKeyboard();
+followUpdates();
 
 function Module({ id, children }) {
   const { hasModule } = useAgentModules();
@@ -46,6 +51,7 @@ function Screens() {
             <Route path="/admin" element={<ManagerBreaks />} />
             <Route path="/admin/shifts" element={<ManagerShifts />} />
             <Route path="/admin/users" element={<ManagerTeam />} />
+            <Route path="/admin/security-audit" element={<ManagerAudit />} />
             <Route path="/profile" element={<Profile />} />
             <Route path="/breaks" element={<Navigate to="/admin" replace />} />
             <Route path="/shifts" element={<Navigate to="/admin/shifts" replace />} />

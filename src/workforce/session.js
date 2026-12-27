@@ -5,6 +5,7 @@ import { agentLogout, setAgentSession } from "@/lib/agentAuth";
 import { clearAllScheduleCaches, LAST_PUBLISHED_SCHEDULE_KEY } from "@/lib/shiftScheduleQuery";
 import { WORKFORCE_EMPLOYEE_ID, WORKFORCE_MANAGER_ID } from "@/lib/workforceSeed";
 import { restartDemoClock } from "@/lib/appClock";
+import { AUDIT_KEY } from "./auditLog";
 
 /** The fictional person behind a role. Falls back when the visitor blocked or removed them. */
 function personaFor(role) {
@@ -40,6 +41,7 @@ export function resetDemo() {
     APP_USERS_STORAGE_KEY,
     LAST_PUBLISHED_SCHEDULE_KEY,
     "schedule-sms-demo-log-v1",
+    AUDIT_KEY,
   ]) {
     localStorage.removeItem(key);
     sessionStorage.removeItem(key);

@@ -15,7 +15,7 @@ import { agentOwnsBreakRegistration } from "@/lib/breakCapacity";
 
 export const SHIFTS = {
   morning: { type: "morning", label: "משמרת בוקר", short: "בוקר", start: "08:00", end: "16:00" },
-  evening: { type: "evening", label: "משמרת אמצע", short: "אמצע", start: "09:00", end: "17:00" },
+  evening: { type: "evening", label: "משמרת ערב", short: "ערב", start: "09:00", end: "17:00" },
 };
 const HOLIDAY_EVE = { type: "morning", label: "ערב חג", short: "ערב חג", start: "09:00", end: "14:00" };
 
@@ -122,6 +122,7 @@ export function relativeDay(dateStr, todayStr) {
   const diff = differenceInCalendarDays(asDate(dateStr), asDate(todayStr));
   if (diff === 0) return "היום";
   if (diff === 1) return "מחר";
+  if (diff === -1) return "אתמול";
   return `יום ${dayName(dateStr)}`;
 }
 

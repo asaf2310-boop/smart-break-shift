@@ -1,3 +1,4 @@
+import { getNow } from "@/lib/appClock";
 import { demoModeEnabled } from "@/api/demoClient";
 import { cleanEnvValue } from "@/api/supabase";
 import { getAgentBearerHeaders } from "@/lib/agentAuthClient";
@@ -241,7 +242,7 @@ async function writeDemoLogIfNeeded(sent) {
   writeDemoSmsLog(
     sent.map((row) => ({
       id: `${Date.now()}_${row.agentName}`,
-      at: new Date().toISOString(),
+      at: getNow().toISOString(),
       agent_name: row.agentName,
       phone: row.phone,
       message: row.message,

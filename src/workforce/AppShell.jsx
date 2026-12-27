@@ -11,6 +11,7 @@ import {
   LogOut,
   Repeat2,
   RotateCcw,
+  ScrollText,
   Share,
   SquarePlus,
   UserRound,
@@ -21,6 +22,7 @@ import { isDemoClockSimulated } from "@/lib/appClock";
 import { isNativeApp } from "@/lib/nativePlatform";
 import { canPromptInstall, isIos, isStandaloneDisplay, promptInstall, subscribeInstallPrompt } from "@/lib/pwa";
 import { useMe, useToday } from "./data";
+import { reloadIfStale } from "./platform";
 import { clockLabel, firstName, longDate } from "./domain";
 import { enterDemo, leaveDemo, resetDemo } from "./session";
 import { Avatar, Confirm, Logo, Sheet, Time, toast } from "./ui";
@@ -98,7 +100,7 @@ function DemoMenu({ actions, onReset }) {
   return (
     <Menu.Root dir="rtl" modal={false}>
       <Menu.Trigger className="wf-demo-pill" aria-label="אפשרויות דמו">
-        דמו <ChevronDown aria-hidden />
+        <i aria-hidden="true" /> דמו <ChevronDown aria-hidden />
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Content className="wf-menu" align="end" sideOffset={8} collisionPadding={12}>
@@ -143,6 +145,11 @@ function ProfileMenu({ actions, install }) {
           <MenuItem icon={UserRound} onSelect={() => navigate("/profile")}>
             הפרופיל שלי
           </MenuItem>
+          {isManager && (
+            <MenuItem icon={ScrollText} onSelect={() => navigate("/admin/security-audit")}>
+              יומן ביקורת
+            </MenuItem>
+          )}
           <MenuItem icon={Repeat2} onSelect={actions.switchRole}>
             החלפת תפקיד
           </MenuItem>
@@ -210,7 +217,17 @@ export default function AppShell({ children }) {
   const actions = useDemoActions();
   const install = useInstall();
   const [confirmReset, setConfirmReset] = useState(false);
+  useEffect(() => {
+    reloadIfStale();
+  }, [pathname]);
+  const [stuck, setStuck] = useState(false);
   useScrollMemory();
+  useEffect(() => {
+    const onScroll = () => setStuck(window.scrollY > 6);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const items = (isManager ? MANAGER_NAV : EMPLOYEE_NAV).filter((i) => !i.module || hasModule(i.module));
   const secondary = !items.some((i) => i.to === pathname);
@@ -235,14 +252,14 @@ export default function AppShell({ children }) {
       </aside>
 
       <div className="wf-column">
-        <header className="wf-header">
+        <header className={stuck ? "wf-header is-stuck" : "wf-header"}>
           {secondary ? (
             <button type="button" className="wf-back" onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/"))}>
               <ArrowRight aria-hidden /> חזרה
             </button>
           ) : (
             <NavLink to="/" className="wf-header__logo" aria-label={`AllInCenter, ${firstName(name)} – למסך הבית`}>
-              <Logo compact />
+              <Logo />
             </NavLink>
           )}
           <p className="wf-header__date">

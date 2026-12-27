@@ -15,8 +15,9 @@ import {
   validateScheduleAssignment,
 } from "@/constants/scheduling";
 import { buildAutoSchedule } from "@/lib/autoSchedule";
-import { getDemoScheduleSmsLog, sendScheduleSmsNotifications } from "@/lib/scheduleSms";
+import { getDemoScheduleSmsLog, resendScheduleSmsNotifications, sendScheduleSmsNotifications } from "@/lib/scheduleSms";
 import { refreshScheduleQueriesAfterPublish } from "@/lib/shiftScheduleQuery";
+import { recordAudit } from "./auditLog";
 import { useTeam, useToday, useUnavailabilities, useVacations, useWeekShifts } from "./data";
 import { clockLabel, countLabel, dayName, isHolidayEve, longDate, numericDate, shiftInfo, weekRange } from "./domain";
 import PeoplePicker from "./PeoplePicker";
@@ -55,17 +56,40 @@ function readDraft(from) {
   }
 }
 
-function SmsLog() {
-  const log = getDemoScheduleSmsLog();
+/** Simulated updates to the team, and sending them again without changing the schedule. */
+function SmsLog({ records, weekStart }) {
   const [open, setOpen] = useState(false);
-  if (!log.length) return null;
+  const resend = useMutation({
+    mutationFn: () => resendScheduleSmsNotifications(records),
+    onSuccess: ({ sent }) => {
+      const people = countLabel(sent.length, "נציג אחד", "נציגים");
+      recordAudit("send_schedule_sms", `שבוע ${weekRange(weekStart)}`, `שליחה חוזרת · ${people}`);
+      toast("העדכון נשלח שוב", { description: `הדמיה: ${people}. לא נשלחה הודעה אמיתית` });
+    },
+    onError: () => toast("לא הצלחנו לשלוח. נסו שוב", { tone: "danger" }),
+  });
+  const log = getDemoScheduleSmsLog();
+  if (!log.length && !records.length) return null;
   return (
     <>
       <button type="button" className="wf-link" onClick={() => setOpen(true)}>
         <MessageSquare aria-hidden /> עדכונים לנציגים (הדמיה)
       </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title="עדכונים לנציגים" description="הדמיה בלבד, לא נשלחו הודעות">
-        <ul className="wf-card wf-list">
+      <Sheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title="עדכונים לנציגים"
+        description="הדמיה בלבד, לא נשלחות הודעות אמיתיות"
+        footer={
+          records.length > 0 && (
+            <Button icon={Send} busy={resend.isPending} onClick={() => resend.mutate()}>
+              שליחה חוזרת של הסידור
+            </Button>
+          )
+        }
+      >
+        {!log.length && <EmptyState icon={MessageSquare} title="עוד לא נשלחו עדכונים" />}
+        <ul className="wf-card wf-list" hidden={!log.length}>
           {log.map((row) => (
             <li key={row.id} className="wf-row">
               <Avatar name={row.agent_name} size="sm" />
@@ -156,7 +180,8 @@ export default function ScheduleEditor({ weekStart, offset }) {
   const onVacation = (name, dateStr) => isAgentOnApprovedVacation(name, dateStr, vacations.rows);
   const dbType = (type) => (type === "holiday_eve" ? "morning" : type);
   const unavailable = (name, dateStr, type) => isAgentShiftUnavailable(name, dateStr, dbType(type), constraints.rows, []);
-  const noteFor = (name, dateStr) => constraints.rows.find((r) => r.agent_name === name && r.date === dateStr && r.note)?.note;
+  const noteFor = (name, dateStr, type) =>
+    constraints.rows.find((r) => r.agent_name === name && r.date === dateStr && r.shift_type === dbType(type) && r.note)?.note;
 
   /** Moves a person to `type` on that day, or off the schedule when null. */
   const assign = (name, dateStr, type) => {
@@ -205,7 +230,10 @@ export default function ScheduleEditor({ weekStart, offset }) {
       const saved = await Entity.bulkCreate(records);
       await Promise.all(previous.map((r) => Entity.delete(r.id)));
       await refreshScheduleQueriesAfterPublish(queryClient, { dateFrom: from, dateTo: days[4], records: saved });
-      return sms ? sendScheduleSmsNotifications({ records, enabled: true }) : null;
+      if (!sms) return null;
+      const result = await sendScheduleSmsNotifications({ records, enabled: true });
+      recordAudit("send_schedule_sms", `שבוע ${weekRange(weekStart)}`, countLabel(result.sent.length, "נציג אחד", "נציגים"));
+      return result;
     },
     onSuccess: (sms) => {
       setDraft(null);
@@ -290,8 +318,14 @@ export default function ScheduleEditor({ weekStart, offset }) {
               ביטול השינויים
             </Button>
           )}
-          <SmsLog />
+          {published && !dirty && <SmsLog records={recordsOf(base)} weekStart={weekStart} />}
         </div>
+      )}
+
+      {canGenerate && (
+        <p className="wf-hint">
+          בשיבוץ אוטומטי, מי שזמין לשתי המשמרות משובץ לערב (<Time>09:00–17:00</Time>). מי שחסם ערב וזמין בבוקר משובץ לבוקר.
+        </p>
       )}
 
       {!total && (
@@ -413,7 +447,7 @@ export default function ScheduleEditor({ weekStart, offset }) {
         </table>
       </div>
 
-      {!canGenerate && !dirty && <SmsLog />}
+      {!canGenerate && !dirty && <SmsLog records={recordsOf(base)} weekStart={weekStart} />}
 
       {(dirty || (!published && total > 0)) && (
         <div className="wf-cta">
@@ -427,7 +461,6 @@ export default function ScheduleEditor({ weekStart, offset }) {
         <Sheet open onClose={() => setCell(null)} title={cell.name} description={longDate(cell.dateStr)}>
           {(() => {
             const v = cellView(cell.name, cell.dateStr);
-            const note = noteFor(cell.name, cell.dateStr);
             const choose = (type) => {
               if (assign(cell.name, cell.dateStr, type)) setCell(null);
             };
@@ -438,15 +471,11 @@ export default function ScheduleEditor({ weekStart, offset }) {
                     חופשה מאושרת ביום הזה
                   </Notice>
                 )}
-                {note && (
-                  <Notice tone="violet" icon={MessageSquare}>
-                    ״{note}״
-                  </Notice>
-                )}
                 <div className="wf-options" role="group" aria-label="בחירת משמרת">
                   {shiftTypes(cell.dateStr).map((type) => {
                     const info = shiftInfo(dbType(type), cell.dateStr);
                     const no = v.blockedTypes.includes(type);
+                    const note = noteFor(cell.name, cell.dateStr, type);
                     return (
                       <button key={type} type="button" className={cn("wf-option", `is-${dbType(type)}`)} aria-pressed={v.type === type} disabled={v.vacation} onClick={() => choose(type)}>
                         <span>
@@ -456,6 +485,7 @@ export default function ScheduleEditor({ weekStart, offset }) {
                               {info.start} – {info.end}
                             </Time>
                           </small>
+                          {note && <small className="wf-option__note">״{note}״</small>}
                         </span>
                         {no && <Badge tone="warn">סומן כלא זמין</Badge>}
                         {v.type === type && <Check aria-hidden />}

@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { addDays } from "date-fns";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { recordAudit } from "./auditLog";
 import { AlertTriangle, ChevronLeft, ChevronRight, Coffee, History, Lock, LockOpen, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { dataClient } from "@/api/client";
 import { cn } from "@/lib/utils";
@@ -116,10 +117,12 @@ function SlotSheet({ slot, kind, dateStr, rows, all, max, people, onClose }) {
     run.mutate({
       fn: () => createBreakRegistration(dataClient, { agent_name: name, date: dateStr, break_type: kind.type, time_slot: slot }, ADMIN),
       done: () => {
+        recordAudit("admin_create_break_registration", name, breakText(slot));
         setAdding(false);
         toast("ההפסקה נוספה", { description: `${name} · ${slotStart(slot)}` });
       },
     });
+  const breakText = (s) => `${kind.label} ${slotStart(s)}`;
   const count = (s) => all.filter((r) => r.time_slot === s).length;
   const full = rows.length >= max;
   const options = people
@@ -179,6 +182,8 @@ function SlotSheet({ slot, kind, dateStr, rows, all, max, people, onClose }) {
                       run.mutate({
                         fn: () => moveBreakRegistration(dataClient, moving.id, s, ADMIN),
                         done: () => {
+                          recordAudit("admin_delete_break_registration", moving.agent_name, breakText(slot));
+                          recordAudit("admin_create_break_registration", moving.agent_name, breakText(s));
                           toast(`ההפסקה עודכנה ל־${slotStart(s)}`, { description: moving.agent_name });
                           onClose();
                         },
@@ -220,6 +225,7 @@ function SlotSheet({ slot, kind, dateStr, rows, all, max, people, onClose }) {
           run.mutate({
             fn: () => deleteBreakRegistration(dataClient, removing.id, { admin: true }),
             done: () => {
+              recordAudit("admin_delete_break_registration", removing.agent_name, breakText(slot));
               setRemoving(null);
               toast("ההפסקה בוטלה", { description: removing.agent_name });
             },

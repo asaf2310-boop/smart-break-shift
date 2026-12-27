@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, BarChart3, Loader2, Sparkles, UserRound } from "lucide-react";
+import { BarChart3, ChevronLeft, Loader2, UserRound } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { IconTile, Logo, Waves, toast } from "./ui";
 import { enterDemo, resetDemo } from "./session";
@@ -39,7 +39,7 @@ export default function Entrance() {
         <div className="wf-entrance__title">
           <h2 id="wf-start">איך תרצו להתחיל?</h2>
           <span className="wf-demo-pill">
-            <Sparkles aria-hidden /> דמו
+            <i aria-hidden="true" /> סביבת דמו
           </span>
         </div>
         {ROLES.map(({ role, title, text, icon, tone }) => (
@@ -56,7 +56,7 @@ export default function Entrance() {
               <strong>{title}</strong>
               <small>{text}</small>
             </span>
-            {entering === role ? <Loader2 className="wf-spin" aria-hidden /> : <ArrowLeft aria-hidden />}
+            {entering === role ? <Loader2 className="wf-spin" aria-hidden /> : <ChevronLeft aria-hidden />}
           </button>
         ))}
         <p className="wf-entrance__note">

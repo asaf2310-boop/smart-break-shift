@@ -34,7 +34,7 @@ import {
   weekRange,
 } from "./domain";
 import Calendar from "./Calendar";
-import { Badge, Button, Confirm, EmptyState, ErrorState, Notice, SectionTitle, Segmented, Sheet, Skeleton, Time, Waves, toast } from "./ui";
+import { Avatar, Badge, Button, Confirm, EmptyState, ErrorState, Notice, SectionTitle, Segmented, Sheet, Skeleton, Time, Waves, toast } from "./ui";
 
 const TABS = [
   { value: "shifts", label: "המשמרות שלי" },
@@ -42,12 +42,63 @@ const TABS = [
   { value: "timeoff", label: "בקשות חופש" },
 ];
 
-const DateBlock = ({ dateStr, active }) => (
-  <span className={cn("wf-date", active && "is-today")}>
+const DateBlock = ({ dateStr, active, tone }) => (
+  <span className={cn("wf-date", tone && `is-${tone}`, active && "is-today")}>
     <small>{dayName(dateStr)}</small>
     <strong>{numericDate(dateStr)}</strong>
   </span>
 );
+
+/* ── The whole team, one day at a time ──────────────────── */
+
+function TeamDay({ days, rows, today, me }) {
+  const [day, setDay] = useState(days.includes(today) ? today : days[0]);
+  const types = isHolidayEve(day) ? ["morning"] : ["morning", "evening"];
+  return (
+    <section aria-labelledby="wf-team-day">
+      <SectionTitle id="wf-team-day">כל הנציגים</SectionTitle>
+      <div className="wf-teamday">
+        <div className="wf-datestrip" role="tablist" aria-label="ימי השבוע">
+          {days.map((d) => (
+            <button key={d} type="button" role="tab" aria-selected={d === day} className={cn(d === day && "is-active", d === today && "is-today")} onClick={() => setDay(d)}>
+              <small>{dayName(d)}</small>
+              <strong>{numericDate(d)}</strong>
+            </button>
+          ))}
+        </div>
+        {types.map((type) => {
+          const info = shiftInfo(type, day);
+          const names = [
+            ...new Set(rows.filter((r) => r.date === day && (types.length === 1 || r.shift_type === type)).map((r) => r.agent_name)),
+          ].sort((a, b) => Number(b === me) - Number(a === me) || a.localeCompare(b, "he"));
+          return (
+            <section key={type} className={cn("wf-card wf-shiftgroup", `is-${type}`)}>
+              <header>
+                <h3>{info.label}</h3>
+                <Time>
+                  {info.start} – {info.end}
+                </Time>
+                <b>{countLabel(names.length, "נציג אחד", "נציגים")}</b>
+              </header>
+              {names.length ? (
+                <ul className="wf-chips">
+                  {names.map((n) => (
+                    <li key={n} className={cn("wf-chip", n === me && "is-me")}>
+                      {n === me ? "אני" : n}
+                      <Avatar name={n} size="xs" />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="wf-list__pad wf-hint">אין נציגים במשמרת</p>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 
 /* ── My shifts ──────────────────────────────────────────── */
 
@@ -106,14 +157,13 @@ function MyShifts({ weekStart, week, setWeek }) {
             </dl>
           </section>
           {published || days.some((d) => d.status.key === "vacation") ? (
-            <ol className="wf-agenda wf-agenda--week">
+            <ol className="wf-agenda wf-agenda--week wf-agenda--list">
               {days.map(({ dateStr, status }) => {
                 const isToday = dateStr === today;
                 const s = status.shift;
                 return (
                   <li key={dateStr} className={cn("wf-card wf-row", isToday && "is-today", !s && "is-quiet", dateStr < today && "is-past")}>
-                    <DateBlock dateStr={dateStr} active={isToday} />
-                    <span className={cn("wf-bar", s ? `is-${s.type}` : `is-${status.key}`)} aria-hidden="true" />
+                    <DateBlock dateStr={dateStr} active={isToday} tone={s ? s.type : status.key} />
                     <span className="wf-row__text">
                       <strong>
                         {s
@@ -142,6 +192,7 @@ function MyShifts({ weekStart, week, setWeek }) {
               </EmptyState>
             </div>
           )}
+          {published && <TeamDay key={week} days={days.map((d) => d.dateStr)} rows={shifts.rows} today={today} me={name} />}
         </>
       )}
     </>
@@ -150,14 +201,14 @@ function MyShifts({ weekStart, week, setWeek }) {
 
 /* ── Constraints ────────────────────────────────────────── */
 
-function ConstraintDay({ date, rows, vacation, locked, onToggle, onDayOff, onNote }) {
+function ConstraintDay({ date, rows, vacation, locked, onToggle, onDayOff, onNotes }) {
   const dateStr = formatDateStr(date);
   const types = isHolidayEve(dateStr) ? ["morning"] : ["morning", "evening"];
   const mine = rows.filter((r) => r.date === dateStr);
   const dayOff = mine.length > 0 && mine.every((r) => r.reason === "vacation");
-  const note = mine.find((r) => r.note)?.note || "";
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(note);
+  const noteOf = (type) => mine.find((r) => r.shift_type === type)?.note?.trim() || "";
+  const noted = types.filter(noteOf);
+  const [draft, setDraft] = useState(null); // { morning, evening } while editing
 
   if (vacation) {
     return (
@@ -204,51 +255,63 @@ function ConstraintDay({ date, rows, vacation, locked, onToggle, onDayOff, onNot
           })}
         </div>
       </div>
-      {!locked && !editing && (
+      {!locked && (
         <div className="wf-constraint__more">
           <button type="button" aria-pressed={dayOff} onClick={() => onDayOff(dateStr, types, dayOff)}>
             <Palmtree aria-hidden /> {dayOff ? "ביטול יום חופש" : "כל היום חופש"}
           </button>
-          {mine.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setDraft(note);
-                setEditing(true);
-              }}
-            >
-              <MessageSquare aria-hidden /> {note ? "עריכת הערה" : "הוספת הערה"}
-            </button>
-          )}
+          <button type="button" onClick={() => setDraft(Object.fromEntries(types.map((t) => [t, noteOf(t)])))}>
+            <MessageSquare aria-hidden /> {noted.length ? "עריכת הערות" : "הוספת הערה"}
+          </button>
         </div>
       )}
-      {note && !editing && <p className="wf-constraint__note">״{note}״</p>}
-      {editing && !locked && (
-        <div className="wf-constraint__edit">
-          <textarea
-            className="wf-input"
-            rows={2}
-            maxLength={280}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            aria-label={`הערה ל${longDate(dateStr)}`}
-            placeholder="למשל: לימודים אחר הצהריים"
-          />
-          <div>
+      {noted.length > 0 && (
+        <ul className="wf-notes">
+          {noted.map((type) => (
+            <li key={type}>
+              <b>{shiftInfo(type, dateStr).short}</b> {noteOf(type)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {draft && !locked && (
+        <Sheet
+          open
+          onClose={() => setDraft(null)}
+          title="הערות למשמרות"
+          description={longDate(dateStr)}
+          footer={
             <Button
-              size="sm"
               onClick={() => {
-                onNote(mine, draft.trim());
-                setEditing(false);
+                onNotes(dateStr, Object.fromEntries(types.map((t) => [t, draft[t].trim()])));
+                setDraft(null);
               }}
             >
-              שמירה
+              שמירת ההערות
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-              ביטול
-            </Button>
-          </div>
-        </div>
+          }
+        >
+          {types.map((type) => {
+            const s = shiftInfo(type, dateStr);
+            const free = !mine.some((r) => r.shift_type === type);
+            return (
+              <label key={type} className="wf-field">
+                <span>
+                  {s.label} · <Time>{s.start}–{s.end}</Time>
+                </span>
+                <textarea
+                  className="wf-input"
+                  rows={2}
+                  maxLength={280}
+                  value={draft[type]}
+                  onChange={(e) => setDraft({ ...draft, [type]: e.target.value })}
+                  placeholder="למשל: לימודים אחר הצהריים"
+                />
+                {free && draft[type].trim() && <small className="wf-hint">המשמרת תסומן כ״לא זמין״</small>}
+              </label>
+            );
+          })}
+        </Sheet>
       )}
     </li>
   );
@@ -311,9 +374,20 @@ function Constraints({ weekStart }) {
         else await Entity.create({ agent_name: name, date: dateStr, shift_type, reason: "vacation" });
       }
     });
-  const saveNote = (rows, note) =>
-    change.mutate(async () => {
-      await Promise.all(rows.map((r) => Entity.update(r.id, { reason: r.reason, note })));
+  // A note belongs to one shift. Like in the existing app, a note on a shift that
+  // is still marked available also marks that shift as unavailable.
+  const saveNotes = (dateStr, notes) =>
+    change.mutate(async (rows) => {
+      const rowFor = (type) => rows.find((r) => r.date === dateStr && r.shift_type === type);
+      if (notes.morning && !rowFor("morning")) guardMorning(rows, dateStr);
+      for (const [shift_type, note] of Object.entries(notes)) {
+        const row = rowFor(shift_type);
+        if (row) {
+          if ((row.note || "") !== note) await Entity.update(row.id, { reason: row.reason, note });
+        } else if (note) {
+          await Entity.create({ agent_name: name, date: dateStr, shift_type, reason: "unavailable", note });
+        }
+      }
     });
 
   const confirm = useMutation({
@@ -374,7 +448,7 @@ function Constraints({ weekStart }) {
             locked={locked}
             onToggle={toggle}
             onDayOff={toggleDayOff}
-            onNote={saveNote}
+            onNotes={saveNotes}
           />
         ))}
       </ol>

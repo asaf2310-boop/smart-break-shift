@@ -60,7 +60,12 @@ const checks = {
     await enter(page, "employee");
     await nav(page, "הפסקות");
     assert.equal(await slot(page, "11:10").isDisabled(), true, "a full slot is not selectable");
+    assert.equal(await slot(page, "10:00").count(), 0, "past slots are folded away");
+    await page.getByRole("button", { name: /שעות שעברו/ }).click();
     assert.equal(await slot(page, "10:00").isDisabled(), true, "a past slot is not selectable");
+    await page.getByRole("button", { name: "מי כבר נרשם?" }).click();
+    await seen(page.getByRole("dialog").getByText("דניאל פרץ, שירה אלון"));
+    await page.keyboard.press("Escape");
     await slot(page, "11:50").click();
     // Two others take the slot at the last moment, without this screen knowing.
     await page.evaluate((key) => {
@@ -190,9 +195,21 @@ const checks = {
     const first = page.locator(".wf-constraint").first();
     await first.locator(".wf-avail").nth(1).click();
     await first.getByRole("button", { name: "הוספת הערה" }).click();
-    await first.locator("textarea").fill("מבחן בלימודים");
-    await first.getByRole("button", { name: "שמירה" }).click();
+    await page.getByLabel(/משמרת בוקר/).fill("מבחן בלימודים");
+    await page.getByLabel(/משמרת ערב/).fill("טיסה בלילה");
+    await page.getByRole("button", { name: "שמירת ההערות" }).click();
     await seen(first.getByText("מבחן בלימודים"));
+    await seen(first.getByText("טיסה בלילה"));
+    // A note on an available shift marks only that shift.
+    const last = page.locator(".wf-constraint").last();
+    await last.getByRole("button", { name: "הוספת הערה" }).click();
+    await page.getByLabel(/משמרת ערב/).fill("הסעה מוקדמת");
+    await seen(page.getByText("המשמרת תסומן כ״לא זמין״"));
+    await page.getByRole("button", { name: "שמירת ההערות" }).click();
+    await seen(last.getByText("הסעה מוקדמת"));
+    const saved = await store(page, (s) =>
+      s.shiftUnavailabilities.filter((r) => r.agent_name === "נועה לוי").map((r) => `${r.shift_type}:${r.note || ""}`).sort());
+    assert.deepEqual(saved, ["evening:הסעה מוקדמת", "evening:טיסה בלילה", "morning:מבחן בלימודים"]);
     await page.getByRole("button", { name: "מעבר להגשה" }).click();
     await page.getByRole("button", { name: "הגשת האילוצים" }).click();
     await seen(page.getByText("האילוצים הוגשו"));
@@ -201,7 +218,8 @@ const checks = {
     await switchRole(page);
     await page.goto(`${BASE}/admin/shifts?tab=constraints`);
     await seen(page.getByText("7 מתוך 9 נציגים הגישו אילוצים"));
-    await seen(page.getByText(/מבחן בלימודים/));
+    await seen(page.locator(".wf-notes li", { hasText: "מבחן בלימודים" }).getByText(/בוקר/));
+    await seen(page.locator(".wf-notes li", { hasText: "טיסה בלילה" }).getByText(/ערב/));
     await page.getByRole("tab", { name: "שבוע הבא" }).click();
     await page.getByRole("button", { name: "שיבוץ אוטומטי" }).click();
     await publish(page);
@@ -212,6 +230,13 @@ const checks = {
     const cards = page.locator(".wf-agenda > li");
     await seen(cards.first().getByText("יום חופשי"));
     assert.equal(await page.locator(".wf-agenda > li:not(.is-quiet)").count(), 4);
+    // Every colleague is visible, with a balanced week.
+    const groups = page.locator(".wf-teamday .wf-shiftgroup");
+    for (let i = 0; i < 5; i += 1) {
+      await page.locator(".wf-teamday [role=tab]").nth(i).click();
+      const [m, e] = [await groups.nth(0).locator("li").count(), await groups.nth(1).locator("li").count()];
+      assert.ok(Math.abs(m - e) <= 2 && m >= 3, `day ${i}: ${m} morning, ${e} evening`);
+    }
   },
 
   async "schedule: manual edit, draft survives refresh, discard, publish"(page) {
@@ -234,6 +259,28 @@ const checks = {
     await page.getByRole("dialog").getByRole("button", { name: /^פרסום/ }).click();
     await seen(page.getByText("הנציגים רואים אותו עכשיו"));
     assert.equal(await store(page, (s) => s.shiftRegistrations.length), before - 1);
+  },
+
+  async "audit: manager actions are recorded; updates can be resent"(page) {
+    await enter(page, "manager");
+    await page.getByRole("button", { name: /תפריט אישי/ }).click();
+    await page.getByRole("menuitem", { name: "יומן ביקורת" }).click();
+    await seen(page.getByText("5 פעולות של מנהלי המוקד"));
+    await page.goto(`${BASE}/admin/shifts?tab=timeoff`);
+    await page.getByRole("button", { name: "אישור החופש של רועי שגב" }).click();
+    await seen(page.getByText("החופש אושר"));
+    await page.getByRole("tab", { name: "השבוע", exact: true }).click();
+    const before = await store(page, (s) => JSON.stringify(s.shiftRegistrations));
+    await page.getByRole("button", { name: /עדכונים לנציגים/ }).click();
+    await page.getByRole("button", { name: "שליחה חוזרת של הסידור" }).click();
+    await seen(page.getByText("העדכון נשלח שוב"));
+    assert.equal(await store(page, (s) => JSON.stringify(s.shiftRegistrations)), before, "the schedule is untouched");
+    await page.goto(`${BASE}/admin/security-audit`);
+    const rows = page.locator(".wf-audit li");
+    await seen(rows.nth(0).getByText("שליחת SMS שיבוץ"));
+    await seen(rows.nth(1).getByText(/רועי שגב · אושרה/));
+    await page.getByRole("button", { name: "הפסקות", exact: true }).click();
+    assert.equal(await rows.count(), 1);
   },
 
   async "team: create, validate, rename, access, block, delete, self-lockout"(page) {
@@ -378,7 +425,7 @@ checks["rollover: next day and next week keep the visitor's data"] = async (page
   for (const iso of ["2026-11-12T09:00:00Z", "2026-11-17T09:00:00Z"]) {
     await page.clock.setFixedTime(new Date(iso));
     await page.goto(`${BASE}/`);
-    await seen(page.getByText("המשמרת שלי היום"));
+    await seen(page.getByRole("region", { name: "המשמרת שלי היום" }));
     await page.goto(`${BASE}/shifts?tab=timeoff`);
     await seen(page.getByText("ממתינה לאישור"));
     const ok = await store(page, (s) => s.breakRegistrations.some((r) => r.date === s.meta.day));

@@ -25,6 +25,7 @@ import {
   slotStart,
   toMinutes,
 } from "./domain";
+import { cn } from "@/lib/utils";
 import { groupVacationRequests } from "@/lib/vacationRequestGrouping";
 import { Badge, ErrorState, IconTile, Ring, SectionTitle, Skeleton, Time, Waves } from "./ui";
 
@@ -52,12 +53,12 @@ function ShiftHero({ status, now, nextShift, today }) {
     const t = nowMinutes(now);
     const start = toMinutes(shift.start);
     const end = toMinutes(shift.end);
-    title = shift.label;
-    sub = (
+    title = (
       <Time>
         {shift.start} – {shift.end}
       </Time>
     );
+    sub = shift.label;
     if (key === "break") {
       badge = <Badge tone="on-violet">בהפסקה עד {slotEnd(current.time_slot)}</Badge>;
       ring = <BreakCountdown slot={current.time_slot} minutes={BREAKS[current.break_type].minutes} />;
@@ -105,10 +106,9 @@ function ShiftHero({ status, now, nextShift, today }) {
     <section className="wf-hero" aria-label="המשמרת שלי היום">
       <Waves />
       <div className="wf-hero__text">
-        <p>המשמרת שלי היום</p>
-        <h2>{title}</h2>
+        {badge || <p>המשמרת שלי היום</p>}
+        <h2 className={cn(shift && "is-time")}>{title}</h2>
         <div className="wf-hero__sub">{sub}</div>
-        {badge}
         {nextShift && (!shift || key === "after") && (
           <p className="wf-hero__next">
             הבאה: {relativeDay(nextShift.date, today)}, <Time>{nextShift.info.start}</Time>
@@ -127,7 +127,7 @@ function NextBreak({ mine, today, now, status }) {
     const wait = toMinutes(slotStart(next.time_slot)) - nowMinutes(now);
     return (
       <Link className="wf-card wf-row wf-row--link" to="/breaks">
-        <IconTile icon={Coffee} tone="violet" />
+        <IconTile icon={Coffee} tone="teal-soft" />
         <span className="wf-row__text">
           <small>ההפסקה הבאה</small>
           <strong>
@@ -143,7 +143,7 @@ function NextBreak({ mine, today, now, status }) {
   if (!missing.length) return null;
   return (
     <Link className="wf-card wf-row wf-row--link" to="/breaks">
-      <IconTile icon={Coffee} tone="violet" />
+      <IconTile icon={Coffee} tone="teal-soft" />
       <span className="wf-row__text">
         <strong>אין הפסקה קרובה</strong>
         <small>אפשר להזמין {missing.map((b) => b.label).join(" או ")}</small>
@@ -210,12 +210,12 @@ export default function EmployeeHome() {
   return (
     <div className="wf-stack">
       <div className="wf-greeting">
-        <h1>
-          {greeting(now)}, {firstName(name)}
-        </h1>
         <p>
           {longDate(today)} · <Time>{clockLabel(now)}</Time>
         </p>
+        <h1>
+          {greeting(now)}, {firstName(name)}
+        </h1>
       </div>
 
       <div className="wf-cols">
@@ -224,15 +224,17 @@ export default function EmployeeHome() {
           {showBreaks && <NextBreak mine={mine} today={today} now={now} status={status} />}
           <nav className="wf-actions wf-actions--two" aria-label="פעולות מהירות">
             {showBreaks && (
-              <Link to="/breaks">
-                <IconTile icon={Coffee} tone="violet" />
-                הזמנת הפסקה
+              <Link to="/breaks" className="is-blue">
+                <IconTile icon={Coffee} tone="blue-soft" />
+                <ChevronLeft aria-hidden />
+                <span>הזמנת הפסקה</span>
               </Link>
             )}
             {showShifts && (
-              <Link to="/shifts">
-                <IconTile icon={CalendarDays} tone="blue" />
-                המשמרות שלי
+              <Link to="/shifts" className="is-violet">
+                <IconTile icon={CalendarDays} tone="violet-soft" />
+                <ChevronLeft aria-hidden />
+                <span>המשמרות שלי</span>
               </Link>
             )}
           </nav>

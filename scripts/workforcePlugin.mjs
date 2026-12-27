@@ -19,10 +19,25 @@ const UNRELATED_PUBLIC = [
 ];
 
 const SPLASH = `<style>
-.wf-splash{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(90% 60% at 50% 0,#3920a8,#15133e 70%)}
-.wf-splash span{display:grid;place-items:center;width:148px;height:122px;border-radius:32px;background:#fff}
-.wf-splash img{width:112px;height:auto}
+.wf-splash{position:fixed;inset:0;display:grid;place-items:center;background:#15133e}
+.wf-splash span{display:grid;place-items:center;width:222px;height:155px;border-radius:39px;background:#fff}
+.wf-splash img{width:160px;height:auto}
 </style><div class="wf-splash"><span><img src="/workforce/logo.webp" width="530" height="394" alt="AllInCenter"></span></div>`;
+
+/**
+ * iOS launch images: the same picture as the splash above, so opening from the
+ * home screen has no white flash. Rendered by scripts/render-workforce-splash.mjs.
+ */
+export const IOS_SCREENS = [
+  [375, 667, 2], [414, 736, 3], [375, 812, 3], [414, 896, 2], [414, 896, 3],
+  [390, 844, 3], [393, 852, 3], [402, 874, 3], [420, 912, 3], [428, 926, 3],
+  [430, 932, 3], [440, 956, 3], [768, 1024, 2], [810, 1080, 2], [820, 1180, 2],
+  [834, 1194, 2], [834, 1210, 2], [1024, 1366, 2], [1032, 1376, 2],
+];
+const STARTUP_IMAGES = IOS_SCREENS.map(
+  ([w, h, r]) =>
+    `<link rel="apple-touch-startup-image" media="screen and (device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${r}) and (orientation: portrait)" href="/workforce/splash/${w * r}x${h * r}.png" />`
+).join("\n    ");
 
 /** index.html branding, local fonts only, and a lean dist for the workforce demo. */
 export function workforcePlugin() {
@@ -43,6 +58,7 @@ export function workforcePlugin() {
         .replace("/pwa/apple-touch-icon.png", "/workforce/apple-touch-icon.png")
         .replace(/<link rel="preconnect"[^>]*>\s*/g, "")
         .replace(/<link\s+href="https:\/\/fonts\.googleapis\.com[^>]*>\s*/g, "")
+        .replace("</head>", `  ${STARTUP_IMAGES}\n  </head>`)
         .replace('<div id="root"></div>', `<div id="root">${SPLASH}</div>`);
     },
     closeBundle() {
@@ -50,6 +66,21 @@ export function workforcePlugin() {
         const target = path.join(outDir, name);
         if (existsSync(target)) rmSync(target, { recursive: true, force: true });
       }
+    },
+  };
+}
+
+/** Every other edition: the demo's static files (logo set, iOS launch images) stay out of dist. */
+export function withoutWorkforceMedia() {
+  let outDir = "dist";
+  return {
+    name: "without-workforce-media",
+    apply: "build",
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      rmSync(path.join(outDir, "workforce"), { recursive: true, force: true });
     },
   };
 }

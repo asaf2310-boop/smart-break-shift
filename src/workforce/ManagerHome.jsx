@@ -59,10 +59,10 @@ export function OnBreakList({ people }) {
 }
 
 const ACTIONS = [
-  { to: "/admin", label: "ניהול הפסקות", icon: Coffee, tone: "violet" },
-  { to: "/admin/shifts", label: "סידור עבודה", icon: CalendarDays, tone: "blue" },
-  { to: "/admin/users", label: "ניהול צוות", icon: UsersRound, tone: "cyan" },
-  { to: "/admin/shifts?tab=timeoff", label: "אישור בקשות", icon: Palmtree, tone: "pink" },
+  { to: "/admin", label: "ניהול הפסקות", icon: Coffee, tone: "blue" },
+  { to: "/admin/shifts", label: "סידור עבודה", icon: CalendarDays, tone: "violet" },
+  { to: "/admin/users", label: "ניהול צוות", icon: UsersRound, tone: "teal" },
+  { to: "/admin/shifts?tab=timeoff", label: "אישור בקשות", icon: Palmtree, tone: "amber" },
 ];
 
 export default function ManagerHome() {
@@ -158,12 +158,12 @@ export default function ManagerHome() {
   return (
     <div className="wf-stack">
       <div className="wf-greeting">
+        <p>
+          {longDate(today)} · <Time>{clockLabel(now)}</Time>
+        </p>
         <h1>
           {greeting(now)}, {firstName(name)}
         </h1>
-        <p>
-          ניהול המוקד · {longDate(today)} · <Time>{clockLabel(now)}</Time>
-        </p>
       </div>
       <div className="wf-cols">
         <div className="wf-stack">
@@ -187,9 +187,9 @@ export default function ManagerHome() {
           </section>
           <nav className="wf-actions" aria-label="פעולות מהירות">
             {ACTIONS.map(({ to, label, icon, tone }) => (
-              <Link key={to} to={to}>
-                <IconTile icon={icon} tone={tone} />
-                {label}
+              <Link key={to} to={to} className={`is-${tone}`}>
+                <IconTile icon={icon} tone={`${tone}-soft`} />
+                <span>{label}</span>
               </Link>
             ))}
           </nav>

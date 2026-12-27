@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import { pwaPlugin } from "./scripts/pwaPlugin.mjs";
 import { isWorkforceEdition } from "./scripts/workforceEdition.mjs";
-import { workforcePlugin } from "./scripts/workforcePlugin.mjs";
+import { withoutWorkforceMedia, workforcePlugin } from "./scripts/workforcePlugin.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -15,7 +15,7 @@ export default defineConfig(({ mode }) => {
   return {
   logLevel: "error",
   define: { __WORKFORCE_DEMO__: JSON.stringify(workforce) },
-  plugins: [react(), pwaPlugin(env), ...(workforce ? [workforcePlugin()] : [])],
+  plugins: [react(), pwaPlugin(env), workforce ? workforcePlugin() : withoutWorkforceMedia()],
   assetsInclude: ["**/*.bcmap", "**/*.pfb"],
   resolve: {
     alias: {

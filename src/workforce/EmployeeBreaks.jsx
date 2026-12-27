@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Check, Coffee, Lock, Pencil, X } from "lucide-react";
+import { AlertTriangle, Check, Coffee, Lock, Pencil, UsersRound, X } from "lucide-react";
 import { dataClient } from "@/api/client";
 import { cn } from "@/lib/utils";
 import { BREAK_REGISTRATION_DEADLINE_HOUR } from "@/constants/scheduling";
@@ -16,7 +16,7 @@ import {
 import { useBreakDay, useMe, useToday } from "./data";
 import { BREAKS, breaksOf, durationLabel, longDate, nowMinutes, slotEnd, slotPhase, slotStart, toMinutes } from "./domain";
 import { BreakCountdown } from "./EmployeeHome";
-import { Badge, Button, Confirm, ErrorState, IconTile, Notice, Ring, Segmented, Sheet, Skeleton, Time, Waves, toast } from "./ui";
+import { Avatar, Badge, Button, Confirm, EmptyState, ErrorState, IconTile, Notice, Ring, Segmented, Sheet, Skeleton, Time, Waves, toast } from "./ui";
 
 const errorText = (err) =>
   err instanceof BreakRegistrationError ? err.message : "לא הצלחנו לשמור. נסו שוב";
@@ -85,6 +85,8 @@ export default function EmployeeBreaks() {
   const [cancelling, setCancelling] = useState(false);
   const [done, setDone] = useState(null);
   const [notice, setNotice] = useState(false);
+  const [who, setWho] = useState(false);
+  const [showPast, setShowPast] = useState(false);
 
   const kind = BREAKS[type];
   const mine = breaksOf(day.registrations, name);
@@ -108,6 +110,8 @@ export default function EmployeeBreaks() {
   };
   // A pick is only valid while its slot is still free (it may fill or pass meanwhile).
   const selected = picked && stateOf(picked) === "free" ? picked : null;
+
+  const pastCount = kind.slots.filter((slot) => stateOf(slot) === "past").length;
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["break-day"] });
   const save = useMutation({
@@ -195,6 +199,7 @@ export default function EmployeeBreaks() {
           <div className="wf-slots">
             {kind.slots.map((slot) => {
               const state = stateOf(slot);
+              if (state === "past" && !showPast) return null;
               const isPicked = selected === slot;
               const free = max - countSlotRegistrations(day.registrations, slot, type);
               const text = isPicked ? "נבחר" : labels[state] || (free === 1 ? "מקום אחרון" : `${free} פנויים`);
@@ -217,6 +222,17 @@ export default function EmployeeBreaks() {
                 </button>
               );
             })}
+          </div>
+          {pastCount === kind.slots.length && !showPast && <p className="wf-hint">השעות להיום הסתיימו</p>}
+          <div className="wf-links">
+            <button type="button" className="wf-link" onClick={() => setWho(true)}>
+              <UsersRound aria-hidden /> מי כבר נרשם?
+            </button>
+            {pastCount > 0 && (
+              <button type="button" className="wf-link" aria-expanded={showPast} onClick={() => setShowPast(!showPast)}>
+                {showPast ? "הסתרת שעות שעברו" : `שעות שעברו (${pastCount})`}
+              </button>
+            )}
           </div>
         </section>
       </div>
@@ -260,6 +276,28 @@ export default function EmployeeBreaks() {
             </strong>
             <Badge tone="violet">{done.kind.label}</Badge>
           </div>
+        )}
+      </Sheet>
+      <Sheet open={who} onClose={() => setWho(false)} title="מי כבר נרשם?" description={`${kind.label} · ${longDate(today)}`}>
+        {day.registrations.some((r) => r.break_type === type) ? (
+          <ul className="wf-card wf-list">
+            {kind.slots
+              .map((slot) => [slot, day.registrations.filter((r) => r.break_type === type && r.time_slot === slot)])
+              .filter(([, rows]) => rows.length)
+              .map(([slot, rows]) => (
+                <li key={slot} className="wf-row">
+                  <Time className="wf-row__time">{slotStart(slot)}</Time>
+                  <span className="wf-row__text">{rows.map((r) => r.agent_name).join(", ")}</span>
+                  <span className="wf-avatars" aria-hidden="true">
+                    {rows.map((r) => (
+                      <Avatar key={r.id} name={r.agent_name} size="sm" />
+                    ))}
+                  </span>
+                </li>
+              ))}
+          </ul>
+        ) : (
+          <EmptyState icon={Coffee} title="עוד אין הזמנות להיום" />
         )}
       </Sheet>
       <Sheet
