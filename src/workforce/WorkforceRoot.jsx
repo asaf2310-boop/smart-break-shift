@@ -1,6 +1,8 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import "./workforce.css";
+import "./manager.css";
+import "./employee.css";
 import LiveDataSync from "@/components/LiveDataSync";
 import { AgentSessionProvider } from "@/hooks/useAgentSession";
 import { useAgentModules } from "@/hooks/useAgentModules";

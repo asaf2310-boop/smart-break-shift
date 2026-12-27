@@ -116,6 +116,17 @@ export function rangeLabel(from, to) {
     ? `\u2066${a.getDate()}–${b.getDate()}\u2069 ב${fmt(b, "MMMM")}`
     : `${shortDate(a)} – ${shortDate(b)}`;
 }
+/** The week with its year, and the month (or months) it falls in. */
+export function weekRangeYear(weekStart) {
+  const end = addDays(weekStart, 4);
+  if (weekStart.getFullYear() !== end.getFullYear()) return `${fmt(weekStart, "d בMMMM yyyy")} – ${fmt(end, "d בMMMM yyyy")}`;
+  return `${rangeLabel(weekStart, end)} ${end.getFullYear()}`;
+}
+export function weekMonth(weekStart) {
+  const end = addDays(weekStart, 4);
+  if (weekStart.getMonth() === end.getMonth()) return fmt(end, "LLLL yyyy");
+  return `${fmt(weekStart, weekStart.getFullYear() === end.getFullYear() ? "LLLL" : "LLLL yyyy")} – ${fmt(end, "LLLL yyyy")}`;
+}
 export const weekRange = (weekStart) => rangeLabel(weekStart, addDays(weekStart, 4));
 
 export function relativeDay(dateStr, todayStr) {
@@ -138,15 +149,19 @@ export function greeting(now) {
   return h >= 17 && h < 21 ? "ערב טוב" : "לילה טוב";
 }
 
-export function durationLabel(minutes) {
+export function durationLabel(minutes, { full = false } = {}) {
   const m = Math.max(1, Math.ceil(minutes));
   if (m === 1) return "דקה";
   if (m < 60) return `${m} דקות`;
   const h = Math.floor(m / 60);
   const rest = m % 60;
   const hours = h === 1 ? "שעה" : h === 2 ? "שעתיים" : `${h} שעות`;
-  return rest ? `${hours} ו־${rest} דק׳` : hours;
+  if (!rest) return hours;
+  if (full && rest === 1) return `${hours} ודקה`;
+  return `${hours} ו־${rest} ${full ? "דקות" : "דק׳"}`;
 }
+/** "נותרו 5 שעות ו־7 דקות", with the verb that fits the number. */
+export const leftLabel = (minutes) => `${[1, 60].includes(Math.max(1, Math.ceil(minutes))) ? "נותרה" : "נותרו"} ${durationLabel(minutes, { full: true })}`;
 
 export const firstName = (name) => String(name || "").trim().split(/\s+/)[0] || "";
 export const countLabel = (n, one, many) => (n === 1 ? one : `${n} ${many}`);

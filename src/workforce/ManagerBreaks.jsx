@@ -1,9 +1,9 @@
 import { Fragment, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { addDays } from "date-fns";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { recordAudit } from "./auditLog";
-import { AlertTriangle, ChevronLeft, ChevronRight, Coffee, History, Lock, LockOpen, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
+import { AlertTriangle, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Coffee, History, LockKeyhole, LockKeyholeOpen, Plus, SlidersHorizontal, Trash2, Utensils } from "lucide-react";
 import { dataClient } from "@/api/client";
 import { cn } from "@/lib/utils";
 import { BREAK_REGISTRATION_DEADLINE_HOUR, formatDateStr, getWeekStart, isBreakRegistrationClosed, parseDateStrLocal } from "@/constants/scheduling";
@@ -16,10 +16,11 @@ import {
   moveBreakRegistration,
 } from "@/lib/breakCapacity";
 import { useBreakDay, useTeam, useToday, useVacations, useWeekShifts } from "./data";
-import { BREAKS, STATUS, breaksOf, clockLabel, dayStatus, longDate, relativeDay, slotEnd, slotPhase, slotStart } from "./domain";
-import { OnBreakList } from "./ManagerHome";
+import { BREAKS, STATUS, breaksOf, clockLabel, countLabel, dayStatus, longDate, relativeDay, slotEnd, slotPhase, slotStart } from "./domain";
+import Calendar from "./Calendar";
+import { BreakCountdown, Faces, Hero, slotRange } from "./ManagerUI";
 import PeoplePicker from "./PeoplePicker";
-import { Avatar, Button, Capacity, Confirm, EmptyState, ErrorState, Notice, SectionTitle, Segmented, Sheet, Skeleton, Stepper, Switch, Time, toast } from "./ui";
+import { Avatar, Button, Confirm, EmptyState, ErrorState, Notice, SectionTitle, Segmented, Sheet, Skeleton, Stepper, Switch, Time, toast } from "./ui";
 
 const ADMIN = { skipDeadlineCheck: true, allowNonTodayDate: true, admin: true };
 const errorText = (err) => (err instanceof BreakRegistrationError ? err.message : "לא הצלחנו לשמור. נסו שוב");
@@ -102,11 +103,129 @@ function SettingsSheet({ open, onClose, dateStr, settings, max }) {
   );
 }
 
-function SlotSheet({ slot, kind, dateStr, rows, all, max, people, onClose }) {
+const TAB_ICONS = { short: Coffee, lunch: Utensils };
+
+function DayNav({ dateStr, today, onPick }) {
+  const step = (n) => onPick(formatDateStr(addDays(parseDateStrLocal(dateStr), n)));
+  return (
+    <div className="wf-datenav" role="group" aria-label="מעבר בין ימים">
+      <button type="button" className="wf-icon-btn" onClick={() => step(-1)} aria-label="היום הקודם">
+        <ChevronRight aria-hidden />
+      </button>
+      <strong aria-live="polite">{relativeDay(dateStr, today)}</strong>
+      <button type="button" className="wf-icon-btn" onClick={() => step(1)} aria-label="היום הבא">
+        <ChevronLeft aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+function DaySheet({ dateStr, today, onPick, onClose }) {
+  const around = (n) => formatDateStr(addDays(parseDateStrLocal(today), n));
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title="בחירת יום"
+      description={longDate(dateStr)}
+      footer={
+        <Button
+          variant="outline"
+          disabled={dateStr === today}
+          onClick={() => {
+            onPick("");
+            onClose();
+          }}
+        >
+          חזרה להיום
+        </Button>
+      }
+    >
+      <DayNav dateStr={dateStr} today={today} onPick={onPick} />
+      <Calendar
+        key={dateStr.slice(0, 7)}
+        from={dateStr}
+        to={dateStr}
+        min={around(-365)}
+        max={around(365)}
+        onChange={(_, d) => {
+          onPick(d);
+          onClose();
+        }}
+      />
+    </Sheet>
+  );
+}
+
+function OnBreakNow({ people }) {
+  if (!people.length) return <p className="wf-card wf-quietline">אין כרגע נציגים בהפסקה</p>;
+  return (
+    <ul className="wf-card wf-list">
+      {people.map(({ name, status: { current } }) => (
+        <li key={name}>
+          <Link className="wf-row wf-row--link" to={`/admin?type=${current.break_type}&slot=${current.time_slot}`}>
+            <Avatar name={name} />
+            <span className="wf-row__text">
+              <strong>{name}</strong>
+              <small>
+                {BREAKS[current.break_type].label} · חזרה ב־<Time>{slotEnd(current.time_slot)}</Time>
+              </small>
+            </span>
+            <BreakCountdown slot={current.time_slot} type={current.break_type} />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SlotRow({ slot, phase, names, max, onOpen, onAdd }) {
+  const free = max - names.length;
+  return (
+    <li className={cn("wf-slotline", `is-${phase}`)}>
+      <button type="button" className={cn("wf-slotrow", free <= 0 && "is-full")} onClick={onOpen} aria-current={phase === "now" ? "time" : undefined}>
+        <span className="wf-slotrow__time">
+          <Time>{slotStart(slot)}</Time>
+          <small>
+            עד <Time>{slotEnd(slot)}</Time>
+          </small>
+        </span>
+        <span className="wf-slotrow__state">
+          {free <= 0 ? (
+            <>
+              <b>{names.length}</b> מתוך {max} · מלא
+            </>
+          ) : phase === "past" ? (
+            names.length ? (
+              <>
+                <b>{names.length}</b> מתוך {max}
+              </>
+            ) : (
+              "ללא הזמנות"
+            )
+          ) : (
+            countLabel(free, "מקום אחד פנוי", "מקומות פנויים")
+          )}
+        </span>
+        <span className="wf-slotrow__names">{names.join(", ")}</span>
+        <Faces names={names} />
+      </button>
+      {free > 0 && phase !== "past" && (
+        <button type="button" className="wf-slotadd" onClick={onAdd} aria-label={`הוספת נציג לשעה ${slotRange(slot)}`}>
+          <span>
+            <Plus aria-hidden />
+          </span>
+        </button>
+      )}
+    </li>
+  );
+}
+
+function SlotSheet({ slot, kind, dateStr, rows, all, max, people, onClose, startAdding }) {
   const queryClient = useQueryClient();
   const [moving, setMoving] = useState(null);
   const [removing, setRemoving] = useState(null);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(startAdding);
   const run = useMutation({
     mutationFn: ({ fn }) => fn(),
     onSuccess: (_, { done }) => done(),
@@ -254,8 +373,9 @@ export default function ManagerBreaks() {
   const slot = kind.slots.includes(params.get("slot")) ? params.get("slot") : null;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [showPast, setShowPast] = useState(false);
+  const [dayOpen, setDayOpen] = useState(false);
   const patch = (next) => {
-    const merged = { ...Object.fromEntries(params), slot: "", ...next };
+    const merged = { ...Object.fromEntries(params), slot: "", add: "", ...next };
     if (merged.date === today) delete merged.date;
     setParams(Object.fromEntries(Object.entries(merged).filter(([, v]) => v)), { replace: true });
   };
@@ -266,7 +386,7 @@ export default function ManagerBreaks() {
   const vacations = useVacations();
   if (day.isError || team.isError) return <ErrorState onRetry={day.refetch} />;
 
-  const step = (n) => patch({ date: formatDateStr(addDays(parseDateStrLocal(dateStr), n)) });
+  const goTo = (date) => patch({ date });
   const people = team.names.map((name) => ({
     name,
     status: dayStatus({ name, dateStr, now, shifts: shifts.rows, vacations: vacations.rows, breaks: day.registrations, published: shifts.rows.length > 0 }),
@@ -286,71 +406,67 @@ export default function ManagerBreaks() {
   const marker = isToday ? kind.slots.findIndex((s) => slotPhase(s, dateStr, now) !== "past") : -1;
   const booked = onShift.length - waiting.length;
 
+  const loading = day.isPending || team.isPending || shifts.isPending;
+  const show = (value) => (loading ? "–" : value);
+  const lock = (
+    <button type="button" className="wf-link" onClick={() => setSettingsOpen(true)} disabled={loading}>
+      {blocked ? <LockKeyhole aria-hidden /> : <LockKeyholeOpen aria-hidden />}
+      {blocked ? "ההרשמה סגורה" : "ההרשמה פתוחה"}
+      <span className="sr-only">
+        {blocked ? "" : pastDeadline ? " ידנית" : ` עד ${BREAK_REGISTRATION_DEADLINE_HOUR}:00`}, מעבר להגדרות
+      </span>
+    </button>
+  );
+
   return (
     <div className="wf-stack">
-      <div className="wf-title wf-title--row">
-        <div>
-          <h1>ניהול הפסקות</h1>
-          <p>{longDate(dateStr)}</p>
-        </div>
-        <button type="button" className="wf-icon-btn is-solid" onClick={() => setSettingsOpen(true)} aria-label="הגדרות הפסקות">
-          <SlidersHorizontal aria-hidden />
-        </button>
-      </div>
-
-      <div className="wf-datenav" role="group" aria-label="בחירת יום">
-        <button type="button" className="wf-icon-btn" onClick={() => step(-1)} aria-label="היום הקודם">
-          <ChevronRight aria-hidden />
-        </button>
-        <strong aria-live="polite">{relativeDay(dateStr, today)}</strong>
-        {!isToday && (
-          <button type="button" className="wf-link" onClick={() => patch({ date: "" })}>
-            חזרה להיום
+      <Hero
+        title="ניהול הפסקות"
+        label="סיכום הפסקות"
+        sub={
+          <button type="button" className="wf-mhero__date" onClick={() => setDayOpen(true)} aria-label={`${longDate(dateStr)}, בחירת יום אחר`}>
+            <CalendarDays aria-hidden />
+            {longDate(dateStr)}
+            <ChevronDown aria-hidden />
           </button>
-        )}
-        <button type="button" className="wf-icon-btn" onClick={() => step(1)} aria-label="היום הבא">
-          <ChevronLeft aria-hidden />
-        </button>
+        }
+        action={
+          <button type="button" className="wf-glass" onClick={() => setSettingsOpen(true)} aria-label="הגדרות הפסקות">
+            <span>
+              <SlidersHorizontal aria-hidden />
+            </span>
+          </button>
+        }
+        metrics={[
+          { key: "now", value: show(isToday ? onBreak.length : "–"), label: "בהפסקה עכשיו", tone: "amber" },
+          { key: "booked", value: show(booked), of: show(onShift.length), label: "כבר הזמינו", tone: "mint" },
+          { key: "max", value: show(limits[type]), label: "מקומות במשבצת" },
+        ]}
+      />
+      <div className="wf-only-desktop">
+        <DayNav dateStr={dateStr} today={today} onPick={goTo} />
       </div>
 
-      {day.isPending || team.isPending || shifts.isPending ? (
-        <Skeleton hero rows={5} />
+      {loading ? (
+        <Skeleton rows={5} />
       ) : (
         <div className="wf-cols wf-cols--slots">
           <div className="wf-stack">
-            <section className="wf-card wf-figures" aria-label="סיכום הפסקות">
-              <dl>
-                <div>
-                  <dt>בהפסקה עכשיו</dt>
-                  <dd>{isToday ? onBreak.length : "–"}</dd>
-                </div>
-                <div>
-                  <dt>כבר הזמינו</dt>
-                  <dd dir="ltr" className="wf-ltr">
-                    {booked}
-                    <small>/{onShift.length}</small>
-                  </dd>
-                </div>
-                <div>
-                  <dt>מקומות בשעה</dt>
-                  <dd>{limits[type]}</dd>
-                </div>
-              </dl>
-              <p>
-                {blocked ? <Lock aria-hidden /> : <LockOpen aria-hidden />}
-                {blocked
-                  ? "ההזמנה לנציגים סגורה"
-                  : pastDeadline
-                    ? "ההזמנה לנציגים פתוחה ידנית"
-                    : `נציגים מזמינים עד ${BREAK_REGISTRATION_DEADLINE_HOUR}:00`}
-              </p>
+            <section>
+              {isToday ? (
+                <>
+                  <SectionTitle action={lock}>בהפסקה עכשיו</SectionTitle>
+                  <OnBreakNow people={onBreak} />
+                </>
+              ) : (
+                <>
+                  <SectionTitle action={lock}>{relativeDay(dateStr, today)}</SectionTitle>
+                  <Button variant="outline" size="md" className="wf-today" onClick={() => goTo("")}>
+                    חזרה להיום
+                  </Button>
+                </>
+              )}
             </section>
-            {isToday && onBreak.length > 0 && (
-              <section>
-                <SectionTitle>בהפסקה עכשיו</SectionTitle>
-                <OnBreakList people={onBreak} />
-              </section>
-            )}
             {waiting.length > 0 && (
               <section className="wf-only-desktop">
                 <SectionTitle>עוד לא הזמינו {kind.tab}</SectionTitle>
@@ -366,64 +482,47 @@ export default function ManagerBreaks() {
             )}
           </div>
 
-          <section className="wf-stack wf-stack--tight" aria-label="לוח ההפסקות">
+          <section aria-label="לוח ההפסקות">
+            <SectionTitle
+              action={
+                marker > 0 && (
+                  <button type="button" className="wf-link" aria-expanded={showPast} onClick={() => setShowPast(!showPast)}>
+                    <History aria-hidden /> {showPast ? "הסתרת שעות קודמות" : `שעות קודמות (${marker})`}
+                  </button>
+                )
+              }
+            >
+              לוח הפסקות
+            </SectionTitle>
             <Segmented
               label="סוג הפסקה"
               value={type}
               onChange={(v) => patch({ type: v === "short" ? "" : v })}
-              options={Object.values(BREAKS).map((b) => ({ value: b.type, label: b.tab }))}
+              options={Object.values(BREAKS).map((b) => ({ value: b.type, label: b.tab, icon: TAB_ICONS[b.type] }))}
             />
             {!onShift.length && (
               <Notice tone="warn" icon={AlertTriangle}>
                 אין נציגים משובצים ליום הזה
               </Notice>
             )}
-            {marker > 0 && (
-              <button type="button" className="wf-link" aria-expanded={showPast} onClick={() => setShowPast(!showPast)}>
-                <History aria-hidden /> {showPast ? "הסתרת שעות שעברו" : `שעות שעברו (${marker})`}
-              </button>
-            )}
-            <ol className="wf-card wf-timeline">
+            <ol className="wf-card wf-list wf-timeline">
               {kind.slots.map((s, i) => {
                 if (i < marker && !showPast) return null;
-                const rows = at(s);
-                const phase = slotPhase(s, dateStr, now);
-                const full = rows.length >= limits[type];
                 return (
                   <Fragment key={s}>
-                    {i === marker && (
+                    {i === marker && showPast && (
                       <li className="wf-nowline" aria-label={`השעה עכשיו ${clockLabel(now)}`}>
                         <Time>{clockLabel(now)}</Time>
                       </li>
                     )}
-                    <li>
-                      <button type="button" className={cn("wf-slotrow", `is-${phase}`, full && "is-full")} onClick={() => patch({ slot: s })}>
-                        <span className="wf-slotrow__time">
-                          <Time>{slotStart(s)}</Time>
-                          <small>
-                            עד <Time>{slotEnd(s)}</Time>
-                          </small>
-                        </span>
-                        <span className="wf-slotrow__people">
-                          {rows.length ? (
-                            <>
-                              <span className="wf-avatars">
-                                {rows.map((r) => (
-                                  <Avatar key={r.id} name={r.agent_name} size="sm" />
-                                ))}
-                              </span>
-                              <span className="wf-slotrow__names">{rows.map((r) => r.agent_name).join(", ")}</span>
-                            </>
-                          ) : (
-                            <span className="wf-slotrow__free">{phase === "past" ? "ללא הזמנות" : "פנוי"}</span>
-                          )}
-                        </span>
-                        <span className="wf-slotrow__cap">
-                          <Capacity taken={rows.length} max={limits[type]} />
-                          <small>{full ? "מלא" : `${rows.length} מתוך ${limits[type]}`}</small>
-                        </span>
-                      </button>
-                    </li>
+                    <SlotRow
+                      slot={s}
+                      phase={slotPhase(s, dateStr, now)}
+                      names={at(s).map((r) => r.agent_name)}
+                      max={limits[type]}
+                      onOpen={() => patch({ slot: s })}
+                      onAdd={() => patch({ slot: s, add: "1" })}
+                    />
                   </Fragment>
                 );
               })}
@@ -432,6 +531,7 @@ export default function ManagerBreaks() {
         </div>
       )}
 
+      {dayOpen && <DaySheet dateStr={dateStr} today={today} onPick={goTo} onClose={() => setDayOpen(false)} />}
       {settingsOpen && (
         <SettingsSheet
           key={dateStr}
@@ -452,6 +552,7 @@ export default function ManagerBreaks() {
           all={typed}
           max={limits[type]}
           people={people}
+          startAdding={params.get("add") === "1" && at(slot).length < limits[type]}
           onClose={() => patch({})}
         />
       )}

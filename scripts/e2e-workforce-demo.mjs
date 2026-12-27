@@ -91,7 +91,7 @@ const checks = {
     await page.keyboard.press("Escape");
     let mine = await store(page, (s) => s.breakRegistrations.filter((r) => r.agent_name === "נועה לוי"));
     assert.equal(mine.length, 1);
-    await page.getByRole("button", { name: "ביטול", exact: true }).click();
+    await page.getByRole("button", { name: "ביטול הזמנה" }).click();
     await page.getByRole("button", { name: "ביטול ההפסקה" }).click();
     await seen(page.getByText("עוד לא הזמנתם"));
     mine = await store(page, (s) => s.breakRegistrations.filter((r) => r.agent_name === "נועה לוי"));
@@ -106,7 +106,7 @@ const checks = {
     await page.getByRole("switch", { name: /הודעה על מחסור/ }).click();
     await page.getByRole("button", { name: "הוספה: הפסקה קצרה" }).click();
     await page.getByRole("button", { name: "שמירה" }).click();
-    await seen(page.getByText("ההזמנה לנציגים סגורה"));
+    await seen(page.getByRole("button", { name: /ההרשמה סגורה/ }));
     // The manager still books after the deadline.
     await page.locator(".wf-slotrow", { hasText: "11:20" }).last().click();
     await page.getByRole("button", { name: "הוספת נציג" }).click();
@@ -118,9 +118,9 @@ const checks = {
     await nav(page, "הפסקות");
     await seen(page.getByRole("dialog", { name: "שימו לב" }));
     await page.getByRole("button", { name: "הבנתי" }).click();
-    await seen(page.getByText("עד 3 נציגים בשעה"));
+    await seen(page.getByText("עד 3 נציגים במשבצת"));
     assert.equal(await page.locator(".wf-slot:enabled").count(), 0, "booking is closed for employees");
-    assert.equal(await page.getByRole("button", { name: "שינוי", exact: true }).count(), 0);
+    assert.equal(await page.getByRole("button", { name: /^(שינוי שעה|ביטול הזמנה)$/ }).count(), 0);
   },
 
   async "time off: request, approval, and effect on the schedule"(page) {
@@ -226,7 +226,7 @@ const checks = {
 
     await switchRole(page);
     await page.goto(`${BASE}/shifts?week=next`);
-    await seen(page.getByText("הסידור פורסם"));
+    await seen(page.locator(".wf-mhero .wf-badge").getByText("פורסם", { exact: true }));
     const cards = page.locator(".wf-agenda > li");
     await seen(cards.first().getByText("יום חופשי"));
     assert.equal(await page.locator(".wf-agenda > li:not(.is-quiet)").count(), 4);
@@ -372,6 +372,116 @@ const checks = {
     await seen(page.getByRole("button", { name: /כניסה כנציג/ }));
   },
 
+  async "manager breaks: day control, past slots, full slots and quick add"(page) {
+    await enter(page, "manager");
+    await nav(page, "הפסקות");
+    await seen(page.getByRole("heading", { name: "ניהול הפסקות" }));
+    const today = await store(page, (s) => s.meta.day);
+    // Full slots offer no add action, slots with room do.
+    const line = (time) => page.locator(".wf-slotline", { has: page.getByText(time, { exact: true }).first() }).filter({ hasText: `${time}עד` });
+    await seen(line("11:10").getByText(/2 מתוך 2 · מלא/));
+    assert.equal(await line("11:10").locator(".wf-slotadd").count(), 0, "a full slot has no add button");
+    await line("11:20").locator(".wf-slotadd").click();
+    await seen(page.getByRole("dialog").getByRole("searchbox"));
+    await page.locator(".wf-picker li button").filter({ hasText: "רועי" }).click();
+    await seen(page.getByText("ההפסקה נוספה"));
+    await page.keyboard.press("Escape");
+    await seen(line("11:20").getByText(/מלא/));
+    // The link counts the slots it hides, and shows exactly those.
+    const link = page.getByRole("button", { name: /שעות קודמות/ });
+    const hidden = Number((await link.innerText()).match(/\d+/)[0]);
+    const before = await page.locator(".wf-slotline").count();
+    await link.click();
+    assert.equal(await page.locator(".wf-slotline").count(), before + hidden);
+    assert.equal(await page.locator(".wf-slotline.is-past .wf-slotadd").count(), 0, "past slots offer no quick add");
+    // Previous / next day, a picked date and back to today.
+    const day = page.getByRole("button", { name: /בחירת יום אחר/ });
+    await day.click();
+    await page.getByRole("dialog").getByRole("button", { name: "היום הבא" }).click();
+    await seen(page.getByRole("dialog").getByText("מחר"));
+    assert.match(page.url(), /date=/);
+    await page.getByRole("dialog").getByRole("button", { name: "היום הקודם" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "היום הקודם" }).click();
+    await seen(page.getByRole("dialog").getByText("אתמול"));
+    await page.getByRole("dialog").getByRole("button", { name: "חזרה להיום" }).click();
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    assert.doesNotMatch(page.url(), /date=/);
+    await page.goto(`${BASE}/admin?date=${today.slice(0, 8)}01`);
+    await page.getByRole("button", { name: "חזרה להיום" }).click();
+    await seen(page.getByRole("heading", { name: "בהפסקה עכשיו" }));
+  },
+
+  async "manager schedule: panel follows the week and the open draft"(page) {
+    await enter(page, "manager");
+    await nav(page, "משמרות");
+    const panel = page.getByRole("region", { name: "סיכום הסידור" });
+    const figures = async () => (await panel.locator(".wf-mhero__metrics b").allInnerTexts()).map(Number);
+    await seen(page.locator(".wf-datestrip"));
+    const rows = await store(page, (s) => s.shiftRegistrations.length);
+    const [shifts, people, pending] = await figures();
+    assert.ok(shifts > 0 && shifts <= rows && people <= 9, "figures come from the week shown");
+    assert.equal(pending, 2);
+    const staffed = (await page.locator(".wf-datestrip em").allInnerTexts()).map((t) => Number(t.match(/\d+/)[0]));
+    assert.equal(staffed.reduce((a, b) => a + b, 0), shifts, "daily staffing adds up to the weekly total");
+    await page.locator(".wf-shiftgroup li button").first().click();
+    await page.getByRole("button", { name: /ללא משמרת/ }).click();
+    await seen(page.getByText("שינויים שלא פורסמו"));
+    assert.equal((await figures())[0], shifts - 1, "the panel counts the open draft");
+    const range = await panel.locator(".wf-mhero__sub").innerText();
+    await page.getByRole("button", { name: "השבוע הבא" }).click();
+    await page.getByRole("tab", { name: "שבוע הבא", selected: true }).waitFor();
+    assert.notEqual(await panel.locator(".wf-mhero__sub").innerText(), range);
+    await page.getByRole("button", { name: "השבוע הקודם" }).click();
+    assert.equal((await figures())[0], shifts - 1, "the draft is still there");
+  },
+
+  async "manager team: figures add up, filter, clear, search and reset"(page) {
+    await enter(page, "manager");
+    await nav(page, "צוות");
+    const panel = page.getByRole("region", { name: "מצב הצוות" });
+    await seen(panel);
+    const counts = (await panel.locator("button b").allInnerTexts()).map(Number);
+    assert.equal(counts.length, 4);
+    assert.equal(counts.reduce((a, b) => a + b, 0), 9, "the four groups cover every active employee");
+    await seen(page.getByText("9 נציגים פעילים"));
+    assert.equal(await page.locator(".wf-team li").count(), 10, "nine employees and the manager, listed apart");
+    for (const [i, name] of ["זמינים", "בהפסקה", "בחופש", "מחוץ למשמרת"].entries()) {
+      const figure = panel.getByRole("button", { name: new RegExp(name) });
+      await figure.click();
+      assert.equal(await figure.getAttribute("aria-pressed"), "true");
+      assert.equal(await page.locator(".wf-team li").count(), counts[i], `${name} lists its people`);
+    }
+    await page.getByRole("button", { name: /ניקוי הסינון/ }).click();
+    assert.equal(await page.locator(".wf-team li").count(), 10);
+    await page.getByRole("button", { name: "סינון לפי מצב" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /בהפסקה/ }).click();
+    await seen(page.getByRole("heading", { name: "בהפסקה" }));
+    await page.getByRole("searchbox").fill("אין כזה שם");
+    await seen(page.getByText("לא נמצאו נציגים"));
+    await page.getByRole("button", { name: "הצגת כל הצוות" }).click();
+    assert.equal(await page.locator(".wf-team li").count(), 10);
+  },
+
+  async "install: icons and iPhone launch images are valid pictures"(page) {
+    await page.goto(BASE);
+    const bad = await page.evaluate(async () => {
+      const { icons } = await (await fetch("/manifest.webmanifest")).json();
+      const wanted = [
+        ...icons.map((i) => [i.src, i.sizes]),
+        ...[...document.querySelectorAll("[rel=apple-touch-startup-image]")].map((l) => [l.href, l.href.match(/\d+x\d+/)[0]]),
+      ];
+      const load = (src) => new Promise((done) => {
+        const img = new Image();
+        img.onload = () => done(`${img.naturalWidth}x${img.naturalHeight}`);
+        img.onerror = () => done("broken");
+        img.src = src;
+      });
+      const sizes = await Promise.all(wanted.map(([src]) => load(src)));
+      return wanted.filter(([, size], i) => sizes[i] !== size).map(([src]) => src);
+    });
+    assert.deepEqual(bad, []);
+  },
+
   async "keyboard: sheets trap focus, close with Escape and return focus"(page) {
     await enter(page, "manager");
     await page.goto(`${BASE}/admin`);
@@ -407,8 +517,7 @@ for (const [label, iso, clock] of [
     const counts = await page.locator(".wf-legend b").allInnerTexts();
     assert.equal(counts.map(Number).reduce((a, b) => a + b, 0), 9);
     await switchRole(page);
-    await seen(page.locator(".wf-hero"));
-    assert.match(await page.locator(".wf-hero").first().innerText(), /משמרת/);
+    assert.match(await page.locator(".wf-ehome .wf-mhero").innerText(), new RegExp(`משמרת[^]*עכשיו ${clock}`));
     await page.goto(`${BASE}/shifts?tab=constraints`);
     await seen(page.getByRole("button", { name: "מעבר להגשה" }));
   };
@@ -433,6 +542,36 @@ checks["rollover: next day and next week keep the visitor's data"] = async (page
   }
 };
 
+checks["countdown: runs down, never negative, and clears when the break ends"] = async (page) => {
+  // Outside working hours the demo clock opens at 10:52, during a 10:50–11:00 break.
+  await page.clock.install({ time: new Date(WED_NIGHT) });
+  await enter(page, "manager");
+  await nav(page, "הפסקות");
+  const timer = page.locator(".wf-countdown").first();
+  const read = async () => {
+    const [m, s] = (await timer.locator(".wf-num").innerText()).split(":").map(Number);
+    return m * 60 + s;
+  };
+  await seen(timer);
+  assert.match(await timer.locator(".wf-num").innerText(), /^\d\d:\d\d$/);
+  const start = await read();
+  await page.clock.runFor(65000);
+  const later = await read();
+  assert.ok(start - later >= 64 && start - later <= 67, `${start} → ${later}`);
+  const ring = await timer.locator(".wf-countdown__ring").evaluate((e) => parseFloat(e.style.getPropertyValue("--left")));
+  assert.ok(Math.abs(ring - (later / 600) * 100) < 0.4, "the ring and the digits show the same second");
+  // The phone sleeps: no timer runs, then the screen returns long after the break.
+  await page.clock.fastForward((later + 90) * 1000);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  const now = page.locator("section", { has: page.getByRole("heading", { name: "בהפסקה עכשיו" }) }).locator("li");
+  await seen(now.getByText("מאיה רוזן")); // 11:00–11:10
+  assert.equal(await now.count(), 1, "whoever returned at 11:00 is gone");
+  assert.ok(Math.abs((await read()) - 510) <= 3, "the next break counts from its own end");
+  await page.clock.fastForward(75 * 60000); // 12:16, between the last short break and lunch
+  await seen(page.getByText("אין כרגע נציגים בהפסקה"));
+  assert.equal(await page.locator(".wf-countdown").count(), 0);
+};
+
 checks["states: before, on break, after, off and vacation"] = async (page) => {
   await enter(page, "employee");
   const at = (min) =>
@@ -442,32 +581,177 @@ checks["states: before, on break, after, off and vacation"] = async (page) => {
       c.offsetMs += m * 60000;
       localStorage.setItem(KEY, JSON.stringify(c));
     }, min);
-  const hero = () => page.locator(".wf-hero").first();
+  const hero = () => page.locator(".wf-ehome .wf-mhero");
   const simulated = await page.evaluate(() => localStorage.getItem("aic-workforce-demo-clock-v1"));
   if (!simulated) return;
   await at(40); // 11:32, during the seeded break
   await page.reload();
-  await seen(hero().getByText("בהפסקה עד 11:40"));
+  await seen(hero().getByText("בהפסקה", { exact: true }));
   await at(330); // 17:02
   await page.reload();
   await seen(hero().getByText("הסתיימה", { exact: true }));
 };
 
+// The seeded shift is 08:00–16:00 with a short break at 11:30, and the demo clock opens at 10:52.
+checks["employee home: one clock for the shift, the ruler and the next break"] = async (page) => {
+  await page.clock.install({ time: new Date(WED_NIGHT) });
+  await enter(page, "employee");
+  const hero = page.getByRole("region", { name: "המשמרת שלי היום" });
+  const card = page.locator(".wf-nextbreak");
+  await seen(hero.getByText("נותרו 5 שעות ו־8 דקות"));
+  await seen(hero.getByText("עכשיו 10:52"));
+  await seen(card.getByText("הפסקה קצרה · בעוד 38 דקות"));
+  assert.equal(await hero.locator(".wf-ruler i").count(), 49);
+  await page.clock.runFor(5 * 60000 + 31000);
+  await seen(hero.getByText("עכשיו 10:57"));
+  await seen(hero.getByText("נותרו 5 שעות ו־3 דקות"));
+  await seen(card.getByText(/בעוד 33 דק/));
+  await seen(page.getByRole("link", { name: "ניהול הפסקות" }));
+  // Without a booking the same place offers one.
+  await nav(page, "הפסקות");
+  await page.getByRole("button", { name: "ביטול הזמנה" }).click();
+  await page.getByRole("button", { name: "ביטול ההפסקה" }).click();
+  await seen(page.getByText("עוד לא הזמנתם"));
+  await nav(page, "בית");
+  await seen(card.getByText("אין הפסקה קרובה"));
+  await seen(page.getByRole("link", { name: "הזמנת הפסקה" }));
+  await seen(card.getByText("אפשר להזמין הפסקה קצרה או הפסקת צהריים"));
+  await page.clock.fastForward(84 * 60000); // 12:22, after the last short break
+  await seen(card.getByText("אפשר להזמין הפסקת צהריים"));
+  await nav(page, "הפסקות");
+  await seen(page.getByText("לא נותרו שעות פנויות להיום"));
+};
+
+checks["employee ring: last hour, clamped before it, then the break itself"] = async (page) => {
+  await page.clock.install({ time: new Date(WED_NIGHT) });
+  await enter(page, "employee");
+  await nav(page, "הפסקות");
+  const ring = page.locator(".wf-ring");
+  const share = () => ring.locator(".is-left").evaluate((e) => parseFloat(e.getAttribute("stroke-dasharray")));
+  await seen(ring.getByText("38"));
+  assert.ok(Math.abs((await share()) - (38 / 60) * 100) < 1.7, `${await share()}`);
+  // Lunch at 14:00 is more than an hour away: a full ring, hours and minutes.
+  await page.getByRole("tab", { name: "צהריים" }).click();
+  await slot(page, "14:00").click();
+  await page.getByRole("button", { name: "הזמנת הפסקה ל־14:00" }).click();
+  await page.getByRole("dialog", { name: "ההפסקה הוזמנה" }).waitFor();
+  await page.keyboard.press("Escape");
+  await seen(ring.getByText("3:08"));
+  assert.equal(await share(), 100);
+  await page.getByRole("tab", { name: "10 דקות" }).click();
+  // The phone sleeps and returns three minutes into the break.
+  await page.clock.fastForward(41 * 60000);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await seen(page.getByText("הפסקה קצרה · אתם בהפסקה"));
+  const [m, sec] = (await ring.locator("b").innerText()).split(":").map(Number);
+  assert.ok(m * 60 + sec > 360 && m * 60 + sec <= 420, "seven minutes or a little less are left");
+  assert.ok(Math.abs((await share()) - ((m * 60 + sec) / 600) * 100) < 0.4, "the ring follows the real length");
+  assert.equal(await page.getByRole("button", { name: "שינוי שעה" }).count(), 0, "a running break is not moved");
+  await page.clock.fastForward(8 * 60000);
+  await seen(page.getByText("הפסקה קצרה · הסתיימה"));
+  assert.equal(await ring.locator(".is-left").count(), 0);
+};
+
+checks["employee change: a pick is tentative until it is confirmed"] = async (page) => {
+  await enter(page, "employee");
+  await nav(page, "הפסקות");
+  const mine = () => store(page, (s) => s.breakRegistrations.filter((r) => r.agent_name === "נועה לוי").map((r) => r.time_slot));
+  await page.getByRole("button", { name: "שינוי שעה" }).click();
+  await seen(page.getByText("בחרו שעה פנויה ואשרו"));
+  assert.equal(await page.evaluate(() => document.activeElement.classList.contains("is-free")), true, "focus moves to the free hours");
+  await slot(page, "11:50").click();
+  await seen(slot(page, "11:50").getByText("נבחר"));
+  await seen(slot(page, "11:30").getByText("ההזמנה שלי"));
+  assert.deepEqual(await mine(), ["11:30-11:40"]);
+  await slot(page, "11:50").click();
+  assert.equal(await page.locator(".wf-slot.is-picked").count(), 0, "a second tap clears the pick");
+  await page.getByRole("button", { name: "ביטול הזמנה" }).click();
+  await page.keyboard.press("Escape");
+  assert.deepEqual(await mine(), ["11:30-11:40"], "closing the question cancels nothing");
+};
+
+checks["employee week: figures match the rows, the profile and publishing"] = async (page) => {
+  await enter(page, "employee");
+  await nav(page, "משמרות");
+  const figures = () => page.locator(".wf-mhero__metrics b").allInnerTexts();
+  const rows = page.locator(".wf-agenda > li");
+  await seen(rows);
+  const worked = await page.locator(".wf-agenda > li:not(.is-quiet)").count();
+  const week = await figures();
+  assert.deepEqual(week, [String(worked), String(worked * 8), String(5 - worked)]);
+  await nav(page, "פרופיל");
+  await seen(page.locator(".wf-mhero__metrics").getByText("11:30"));
+  assert.deepEqual(await figures(), [week[0], week[1], "11:30"]);
+  assert.equal(await page.locator('.wf-page a[href^="/admin"]').count(), 0, "no manager links");
+  await page.goto(`${BASE}/shifts?week=next`);
+  await seen(page.getByText("הסידור עוד לא פורסם"));
+  assert.deepEqual(await figures(), ["–", "–", "–"], "an unpublished week has no figures");
+  await switchRole(page);
+  await nav(page, "משמרות");
+  await page.getByRole("tab", { name: "שבוע הבא" }).click();
+  await page.getByRole("button", { name: "שיבוץ אוטומטי" }).click();
+  await publish(page);
+  await switchRole(page);
+  await page.goto(`${BASE}/shifts?week=next`);
+  await seen(rows);
+  const next = await page.locator(".wf-agenda > li:not(.is-quiet)").count();
+  assert.deepEqual(await figures(), [String(next), String(next * 8), String(5 - next)]);
+};
+
+checks["employee days: vacation, day off and an unpublished week are told apart"] = async (page) => {
+  await enter(page, "employee");
+  const change = async (fn) => {
+    await page.evaluate(`(() => { const k = "${STORE}"; const s = JSON.parse(localStorage.getItem(k)); const me = "נועה לוי"; (${fn})(s, me); localStorage.setItem(k, JSON.stringify(s)); })()`);
+    await page.goto(`${BASE}/`);
+  };
+  const hero = page.locator(".wf-ehome .wf-mhero");
+  await change((s, me) => (s.shiftRegistrations = s.shiftRegistrations.filter((r) => r.agent_name !== me || r.date !== s.meta.day)));
+  await seen(hero.getByRole("heading", { name: "יום חופשי" }));
+  assert.equal(await hero.locator(".wf-ruler").count(), 0, "no shift, no ruler");
+  await change((s, me) => s.vacationRequests.push({ id: "v-test", agent_name: me, date: s.meta.day, status: "approved" }));
+  await seen(hero.getByRole("heading", { name: "יום חופשה" }));
+  await change((s, me) => {
+    s.vacationRequests = s.vacationRequests.filter((v) => v.agent_name !== me);
+    s.shiftRegistrations = [];
+  });
+  await seen(hero.getByRole("heading", { name: "הסידור עוד לא פורסם" }));
+};
+
+checks["employee short screens: the end of every screen scrolls clear of the bar"] = async (page) => {
+  await enter(page, "employee");
+  for (const [width, height] of [[390, 560], [320, 480]]) {
+    await page.setViewportSize({ width, height });
+    for (const path of ["/", "/breaks", "/shifts", "/shifts?tab=constraints", "/shifts?tab=timeoff", "/profile"]) {
+      await page.goto(`${BASE}${path}`);
+      await seen(page.locator(".wf-page:not(:has(.wf-skeleton)) .wf-mhero"));
+      await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+      const [end, bar] = await page.evaluate(() => [
+        Math.max(...[...document.querySelectorAll(".wf-page :is(a, button, .wf-card)")].filter((e) => !e.closest(".wf-cta")).map((e) => e.getBoundingClientRect().bottom)),
+        (document.querySelector(".wf-cta") || document.querySelector(".wf-tabbar")).getBoundingClientRect().top,
+      ]);
+      assert.ok(end <= bar + 1, `${path} at ${width}x${height}: ${end} > ${bar}`);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} at ${width}: no sideways scroll`);
+    }
+  }
+};
+
 function seen(locator) {
   return locator.first().waitFor({ state: "visible", timeout: 6000 });
 }
+// The manager home and the employee home.
+const HOME = ".wf-greeting, .wf-ehome";
 const slot = (page, time) => page.locator("#wf-slots .wf-slot", { hasText: time });
 const nav = (page, label) => page.locator(".wf-tabbar a", { hasText: label }).click();
 const store = (page, fn) => page.evaluate(`(${fn})(JSON.parse(localStorage.getItem("${STORE}")))`);
 async function enter(page, role) {
   await page.goto(`${BASE}/`);
   await page.getByRole("button", { name: role === "manager" ? /כניסה כמנהל/ : /כניסה כנציג/ }).click();
-  await seen(page.locator(".wf-greeting"));
+  await seen(page.locator(HOME));
 }
 async function switchRole(page) {
   await page.getByRole("button", { name: /תפריט אישי/ }).click();
   await page.getByRole("menuitem", { name: "החלפת תפקיד" }).click();
-  await seen(page.locator(".wf-greeting"));
+  await seen(page.locator(HOME));
 }
 async function publish(page) {
   await page.getByRole("button", { name: "פרסום הסידור לשבוע הבא" }).click();

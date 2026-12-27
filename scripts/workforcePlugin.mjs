@@ -47,9 +47,9 @@ export function workforcePlugin() {
       outDir = path.resolve(config.root, config.build.outDir);
     },
     transformIndexHtml(html, { bundle } = {}) {
-      // The two faces every screen needs, so the first text already has its final shape.
+      // The faces the first screens need, so the first text already has its final shape.
       const fonts = Object.keys(bundle || {})
-        .filter((f) => /(assistant-hebrew|manrope-latin)-wght[^/]*\.woff2$/.test(f))
+        .filter((f) => /(assistant-hebrew|manrope-latin|rubik-hebrew|space-grotesk-latin)-wght[^/]*\.woff2$/.test(f))
         .map((f) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/${f}" />`)
         .join("\n    ");
       return html

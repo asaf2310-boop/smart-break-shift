@@ -3,10 +3,12 @@ import { Link } from "react-router-dom";
 import { CalendarDays, ChevronLeft, ClipboardList, Coffee, Download, LogOut, Palmtree, Repeat2, RotateCcw, ScrollText, UsersRound } from "lucide-react";
 import { useAgentModules } from "@/hooks/useAgentModules";
 import { useDemoActions, useInstall } from "./AppShell";
-import { useMe } from "./data";
-import { Avatar, Confirm, IconTile, SectionTitle } from "./ui";
+import { useBreakDay, useMe, useMyWeek, useToday, useVacations } from "./data";
+import { STATUS, breaksOf, dayStatus, slotPhase, slotStart } from "./domain";
+import { Hero } from "./ManagerUI";
+import { Avatar, Badge, Confirm, IconTile, SectionTitle } from "./ui";
 
-const Row = ({ icon, tone = "soft", title, text, to, onClick, danger }) => {
+const Row = ({ icon, tone = "soft", title, text, to, onClick, danger, className = "" }) => {
   const inner = (
     <>
       <IconTile icon={icon} tone={danger ? "danger" : tone} />
@@ -18,15 +20,57 @@ const Row = ({ icon, tone = "soft", title, text, to, onClick, danger }) => {
     </>
   );
   return to ? (
-    <Link className="wf-row wf-row--link" to={to}>
+    <Link className={`wf-row wf-row--link ${className}`} to={to}>
       {inner}
     </Link>
   ) : (
-    <button type="button" className="wf-row wf-row--link" onClick={onClick}>
+    <button type="button" className={`wf-row wf-row--link ${className}`} onClick={onClick}>
       {inner}
     </button>
   );
 };
+
+/** Who I am, what I am doing now, and my week in three numbers. */
+function EmployeeHero({ name, showBreaks, showShifts }) {
+  const { now, today, weekStart } = useToday();
+  const week = useMyWeek(weekStart);
+  const vacations = useVacations();
+  const day = useBreakDay(today);
+  const ready = !week.isPending && !day.isPending && !week.isError && !day.isError;
+  const status = dayStatus({ name, dateStr: today, now, shifts: week.rows, vacations: vacations.rows, breaks: day.registrations, published: week.published });
+  const next = breaksOf(day.registrations, name).find((r) => slotPhase(r.time_slot, today, now) === "next");
+  const tone = { working: "ok", break: "warn" }[status.key] || "muted";
+  const sum = (n) => (ready && week.published ? n : "–");
+  return (
+    <Hero
+      className="wf-mhero--profile"
+      label="הפרופיל שלי"
+      lead={
+        <span className={`wf-me is-${tone}`}>
+          <Avatar name={name} size="xl" />
+        </span>
+      }
+      title={name}
+      sub="צוות המוקד"
+      action={
+        ready && (
+          <Badge tone={tone} live>
+            {STATUS[status.key]?.one || "טרם פורסם"}
+          </Badge>
+        )
+      }
+      metrics={[
+        ...(showShifts
+          ? [
+              { key: "shifts", value: sum(week.shifts), label: week.shifts === 1 ? "משמרת השבוע" : "משמרות השבוע" },
+              { key: "hours", value: sum(week.hours), label: "שעות השבוע", tone: "mint" },
+            ]
+          : []),
+        ...(showBreaks ? [{ key: "break", value: ready && next ? slotStart(next.time_slot) : "–", label: "ההפסקה הבאה", tone: "amber" }] : []),
+      ]}
+    />
+  );
+}
 
 export default function Profile() {
   const { name, isManager } = useMe();
@@ -35,14 +79,18 @@ export default function Profile() {
   const install = useInstall();
   const [confirm, setConfirm] = useState(false);
   return (
-    <div className="wf-stack">
-      <div className="wf-identity">
-        <Avatar name={name} size="xl" />
-        <div>
-          <h1>{name}</h1>
-          <p>{isManager ? "ניהול המוקד" : "צוות המוקד"}</p>
+    <div className="wf-stack wf-profile">
+      {isManager ? (
+        <div className="wf-identity">
+          <Avatar name={name} size="xl" />
+          <div>
+            <h1>{name}</h1>
+            <p>ניהול המוקד</p>
+          </div>
         </div>
-      </div>
+      ) : (
+        <EmployeeHero name={name} showBreaks={hasModule("breaks")} showShifts={hasModule("shifts")} />
+      )}
       <div className="wf-cols">
       <section>
         <SectionTitle>קיצורי דרך</SectionTitle>
@@ -56,11 +104,11 @@ export default function Profile() {
             </>
           ) : (
             <>
-              {hasModule("breaks") && <Row icon={Coffee} tone="blue" title="ההפסקות שלי" to="/breaks" />}
+              {hasModule("breaks") && <Row icon={Coffee} tone="mint" title="ההפסקות שלי" to="/breaks" />}
               {hasModule("shifts") && (
                 <>
                   <Row icon={ClipboardList} tone="blue" title="הגשת אילוצים" to="/shifts?tab=constraints" />
-                  <Row icon={Palmtree} tone="blue" title="בקשות חופש" to="/shifts?tab=timeoff" />
+                  <Row icon={Palmtree} tone="amber" title="בקשות חופש" to="/shifts?tab=timeoff" />
                 </>
               )}
             </>
@@ -70,10 +118,10 @@ export default function Profile() {
       <section>
         <SectionTitle>הגדרות</SectionTitle>
         <div className="wf-card wf-list">
-          <Row icon={Repeat2} title={`מעבר לתצוגת ${actions.otherRole}`} text="הנתונים נשמרים בין התפקידים" onClick={actions.switchRole} />
+          <Row icon={Repeat2} tone={isManager ? "soft" : "purple"} title={`מעבר לתצוגת ${actions.otherRole}`} text={isManager ? "הנתונים נשמרים בין התפקידים" : "הנתונים נשמרים במעבר בין התפקידים"} onClick={actions.switchRole} />
           {install.available && <Row icon={Download} title="הוספה למסך הבית" onClick={install.install} />}
-          <Row icon={RotateCcw} title="איפוס נתוני הדמו" onClick={() => setConfirm(true)} />
-          <Row icon={LogOut} title="יציאה" danger onClick={actions.logout} />
+          <Row icon={RotateCcw} title="איפוס נתוני הדמו" danger={!isManager} className="is-danger" onClick={() => setConfirm(true)} />
+          <Row icon={LogOut} title="יציאה" danger={isManager} onClick={actions.logout} />
         </div>
       </section>
       </div>

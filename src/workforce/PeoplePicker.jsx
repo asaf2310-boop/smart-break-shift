@@ -2,12 +2,20 @@ import { useState } from "react";
 import { Search, UserPlus, UsersRound } from "lucide-react";
 import { Avatar, Badge, EmptyState } from "./ui";
 
-export function SearchBox({ value, onChange, label = "חיפוש נציג" }) {
-  return (
+export function SearchBox({ value, onChange, label = "חיפוש נציג", action }) {
+  const field = (
     <label className="wf-search">
       <Search aria-hidden />
       <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={label} aria-label={label} enterKeyHint="search" />
     </label>
+  );
+  return action ? (
+    <div className="wf-searchbar">
+      {field}
+      {action}
+    </div>
+  ) : (
+    field
   );
 }
 
