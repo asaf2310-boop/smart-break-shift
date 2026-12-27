@@ -1,4 +1,4 @@
-import { demoModeEnabled } from "@/api/demoClient";
+import { workforceDemoEnabled } from "@/constants/edition";
 
 
 
@@ -21,6 +21,12 @@ export function applyBrandDocumentClasses() {
   if (typeof document === "undefined") return;
 
   const root = document.documentElement;
+
+  // The workforce demo has its own design system (src/workforce/workforce.css).
+  if (workforceDemoEnabled) {
+    root.classList.add("wf-root");
+    return;
+  }
 
   root.classList.add("app-brand-background");
 

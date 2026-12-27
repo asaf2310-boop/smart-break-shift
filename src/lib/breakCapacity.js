@@ -4,6 +4,7 @@ import {
   getIsraelDateStr,
   isBreakRegistrationClosed,
 } from "@/constants/scheduling";
+import { getNow } from "@/lib/appClock";
 
 /** ברירות מחדל קבועות: צהריים=2, הפסקת 10 דקות=1 */
 export const DEFAULT_LUNCH_MAX_PER_SLOT = 2;
@@ -35,7 +36,7 @@ export function getBreakLimits(settings) {
 export function isBreakRegistrationBlocked(
   dateStr,
   settings,
-  now = new Date(),
+  now = getNow(),
   { skipDeadlineCheck = false } = {}
 ) {
   if (skipDeadlineCheck) return false;
@@ -68,7 +69,7 @@ export function validateBreakRegistration({
   breakType,
   timeSlot,
   date,
-  now = new Date(),
+  now = getNow(),
   skipDeadlineCheck = false,
   allowNonTodayDate = false,
 }) {
@@ -199,4 +200,32 @@ export async function deleteBreakRegistration(dataClient, id, { admin = false } 
   }
 
   await dataClient.entities.BreakRegistration.delete(registrationId);
+}
+
+/**
+ * Moves an existing booking to another slot in one step.
+ * The replacement is validated against fresh data first and the row is updated in
+ * place, so a rejected change always leaves the original booking untouched.
+ */
+export async function moveBreakRegistration(dataClient, registrationId, timeSlot, options = {}) {
+  const all = await dataClient.entities.BreakRegistration.filter({ id: registrationId });
+  const original = all[0];
+  if (!original) {
+    throw new BreakRegistrationError("NOT_FOUND", "ההזמנה כבר לא קיימת");
+  }
+  const [registrations, settingsList] = await Promise.all([
+    dataClient.entities.BreakRegistration.filter({ date: original.date }),
+    dataClient.entities.BreakSettings.filter({ date: original.date }),
+  ]);
+  validateBreakRegistration({
+    registrations: registrations.filter((r) => r.id !== registrationId),
+    settings: settingsList[0] || null,
+    agentName: original.agent_name,
+    breakType: original.break_type,
+    timeSlot,
+    date: original.date,
+    skipDeadlineCheck: options.skipDeadlineCheck ?? false,
+    allowNonTodayDate: options.allowNonTodayDate ?? false,
+  });
+  return dataClient.entities.BreakRegistration.update(registrationId, { time_slot: timeSlot });
 }

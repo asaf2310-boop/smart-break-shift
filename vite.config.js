@@ -3,16 +3,27 @@ import { fileURLToPath } from "url";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import { pwaPlugin } from "./scripts/pwaPlugin.mjs";
+import { isWorkforceEdition } from "./scripts/workforceEdition.mjs";
+import { workforcePlugin } from "./scripts/workforcePlugin.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // https://vite.dev/config/
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), "VITE_");
+  const workforce = isWorkforceEdition(env);
+  return {
   logLevel: "error",
-  plugins: [react(), pwaPlugin(loadEnv(mode, process.cwd(), "VITE_"))],
+  define: { __WORKFORCE_DEMO__: JSON.stringify(workforce) },
+  plugins: [react(), pwaPlugin(env), ...(workforce ? [workforcePlugin()] : [])],
   assetsInclude: ["**/*.bcmap", "**/*.pfb"],
   resolve: {
     alias: {
+      // The workforce demo has its own root; the regular App (CRM, telephony, …) is
+      // not even bundled there, and src/workforce is not bundled anywhere else.
+      ...(workforce
+        ? { "@/App.jsx": path.resolve(__dirname, "./src/workforce/WorkforceRoot.jsx") }
+        : {}),
       "@": path.resolve(__dirname, "./src"),
     },
   },
@@ -26,4 +37,5 @@ export default defineConfig(({ mode }) => ({
       },
     },
   },
-}));
+  };
+});

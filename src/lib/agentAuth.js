@@ -27,6 +27,7 @@ import {
   writeJson,
 } from "@/lib/browserStoragePolicy";
 import { normalizeCrmRole } from "@/lib/crmRoles";
+import { workforceDemoEnabled } from "@/constants/edition";
 
 export const AGENT_SESSION_KEY = "smart-break-agent-session-v1";
 export const INVALID_CREDENTIALS_MSG = "אימייל או סיסמה שגויים";
@@ -821,11 +822,13 @@ export async function agentConfirmPasswordReset(email, code, newPassword) {
 export async function agentLogout() {
   clearAgentSession();
   clearSensitiveClientStorage();
-  try {
-    const { disconnectSip } = await import("@/lib/telephonyProvider");
-    await disconnectSip();
-  } catch {
-    /* telephony optional */
+  if (!workforceDemoEnabled) {
+    try {
+      const { disconnectSip } = await import("@/lib/telephonyProvider");
+      await disconnectSip();
+    } catch {
+      /* telephony optional */
+    }
   }
   if (!demoModeEnabled && supabase) {
     try {

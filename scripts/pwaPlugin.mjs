@@ -8,14 +8,29 @@
  *   → Share → "Add to Home Screen".
  */
 
+import { isWorkforceEdition, WORKFORCE_THEME, WORKFORCE_TITLE } from "./workforceEdition.mjs";
+
 const DEFAULT_NAME = "מערכת ניהול מוקד";
 const THEME_COLOR = "#8f38e5";
 const BACKGROUND_COLOR = "#ffffff";
 
+function workforceManifest(base) {
+  return {
+    ...base,
+    name: WORKFORCE_TITLE,
+    short_name: "AllInCenter",
+    description: "ניהול משמרות והפסקות למוקדים",
+    orientation: "any",
+    theme_color: WORKFORCE_THEME,
+    background_color: WORKFORCE_THEME,
+    icons: base.icons.map((i) => ({ ...i, src: i.src.replace("/pwa/", "/workforce/") })),
+  };
+}
+
 export function buildManifest(env = {}) {
   const name = String(env.VITE_APP_TITLE || "").trim() || DEFAULT_NAME;
   const shortName = String(env.VITE_APP_SHORT_NAME || "").trim() || "מוקד";
-  return {
+  const manifest = {
     id: "/",
     name,
     short_name: shortName,
@@ -39,14 +54,15 @@ export function buildManifest(env = {}) {
       },
     ],
   };
+  return isWorkforceEdition(env) ? workforceManifest(manifest) : manifest;
 }
 
-export function buildServiceWorker(version) {
+export function buildServiceWorker(version, iconBase = "/pwa") {
   return `/* Generated at build time (scripts/pwaPlugin.mjs). */
 const VERSION = ${JSON.stringify(version)};
 const SHELL_CACHE = "shell-" + VERSION;
 const ASSET_CACHE = "assets-" + VERSION;
-const SHELL_URLS = ["/", "/manifest.webmanifest", "/pwa/icon-192.png", "/pwa/apple-touch-icon.png"];
+const SHELL_URLS = ["/", "/manifest.webmanifest", "${iconBase}/icon-192.png", "${iconBase}/apple-touch-icon.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -118,7 +134,10 @@ export function pwaPlugin(env = {}) {
       this.emitFile({
         type: "asset",
         fileName: "sw.js",
-        source: buildServiceWorker(new Date().toISOString()),
+        source: buildServiceWorker(
+          new Date().toISOString(),
+          isWorkforceEdition(env) ? "/workforce" : "/pwa"
+        ),
       });
     },
   };

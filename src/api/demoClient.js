@@ -6,6 +6,8 @@ import {
 } from "@/lib/appUsersStore";
 import { demoModeEnabled } from "@/api/demoMode";
 import { isDemoLocalStorageAllowed } from "@/lib/demoStorageGuard";
+import { workforceDemoEnabled } from "@/constants/edition";
+import { WORKFORCE_BREAK_LIMITS, createWorkforceSeed, rollWorkforceStore } from "@/lib/workforceSeed";
 
 export { demoModeEnabled } from "./demoMode";
 export { knowledgeEnabled } from "./knowledgeMode";
@@ -13,7 +15,9 @@ export { crmEnabled } from "./crmMode";
 export { remoteSupportEnabled } from "./remoteSupportMode";
 export { customerChatEnabled } from "./customerChatMode";
 
-export const DEMO_STORE_KEY = "smart-break-shift-demo-store-v1";
+export const DEMO_STORE_KEY = workforceDemoEnabled
+  ? "aic-workforce-demo-store-v1"
+  : "smart-break-shift-demo-store-v1";
 
 /**
  * בדמו: שליחת מייל אמיתית דרך /api/send-email (Resend).
@@ -178,10 +182,28 @@ function createSeedStore() {
   };
 }
 
+/** Workforce demo: same store, own seed; dates follow the calendar between visits. */
+function readWorkforceStore() {
+  let store = null;
+  try {
+    store = JSON.parse(localStorage.getItem(DEMO_STORE_KEY) || "null");
+  } catch {
+    store = null;
+  }
+  if (!store?.meta) {
+    store = createWorkforceSeed();
+  } else if (!rollWorkforceStore(store)) {
+    return store;
+  }
+  localStorage.setItem(DEMO_STORE_KEY, JSON.stringify(store));
+  return store;
+}
+
 function readStore() {
   if (!isDemoLocalStorageAllowed()) {
     return createSeedStore();
   }
+  if (workforceDemoEnabled) return readWorkforceStore();
   const raw = localStorage.getItem(DEMO_STORE_KEY);
   if (raw) {
     const store = JSON.parse(raw);
@@ -240,6 +262,7 @@ function createEntity(entityName) {
           id: makeId("bset"),
           date: filters.date,
           registration_override_open: true,
+          ...(workforceDemoEnabled ? WORKFORCE_BREAK_LIMITS : {}),
           created_at: new Date().toISOString(),
         };
         store[storeKey] = [...(store[storeKey] || []), row];

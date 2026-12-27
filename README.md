@@ -83,16 +83,25 @@ VITE_DEMO_MODE=true
 
 **גרסת הלקוח (הפסקות + משמרות, דמו):** https://demo.allincenter.co.il — פרויקט Vercel `allincenter-shifts` עם `VITE_DEMO_MODE=true`, `VITE_ENABLED_MODULES=breaks,shifts`. מתעדכן אוטומטית בכל push ל-main.
 
+### מהדורת הדגמה: משמרות והפסקות
+
+כש-`VITE_DEMO_MODE=true` וגם `VITE_ENABLED_MODULES` כולל רק `breaks` ו/או `shifts`, ה-build מחליף את `src/App.jsx` ב-`src/workforce/WorkforceRoot.jsx` (ראו `scripts/workforceEdition.mjs`). בכל build אחר, כולל פרודקשן, הקוד הזה לא נכנס ל-bundle.
+
+- הנתונים בדויים ונשמרים בדפדפן בלבד (localStorage). SMS הוא הדמיה.
+- בימים א׳–ה׳ בין 10:30 ל-13:15 (שעון ישראל) הדמו רץ בזמן אמת. בשאר הזמן מוצג "שעון הדגמה" שמתחיל ב-10:52.
+- בדיקות קצה לקצה (דורש Playwright מותקן):
+
+```bash
+VITE_DEMO_MODE=true VITE_ENABLED_MODULES=breaks,shifts npm run build
+npx vite preview --port 4173 &
+node scripts/e2e-workforce-demo.mjs http://localhost:4173
+```
+
 ## אפליקציית Android (APK) — הדגמה ללקוח
 
 ה-APK עוטף את אותה אפליקציית ווב עם Capacitor, במצב **דמו** (נתונים פיקטיביים שנשמרים במכשיר בלבד — בלי Supabase ובלי נתוני פרודקשן).
 
-**משתמשי בדיקה (מצב דמו בלבד):**
-
-| תפקיד | אימייל | סיסמה |
-|-------|--------|-------|
-| מנהל | `admin@demo.allincenter.co.il` | `Demo-Admin-2026` |
-| נציג | `agent@demo.allincenter.co.il` | `Demo-Agent-2026` |
+**כניסה:** בוחרים תפקיד במסך הפתיחה (נציג או מנהל). אין צורך בפרטי התחברות.
 
 **בנייה:** דרוש JDK 21 ו-Android SDK (משתנה `ANDROID_HOME` או `android/local.properties`).
 
