@@ -61,13 +61,19 @@ export function IconTile({ icon: Icon, tone = "blue", size }) {
 }
 
 const AVATAR_TONES = 3;
+// The manager screens have five tones. The seed keeps the demo team visually distinct.
+const personTone = (text) => {
+  let h = 8399;
+  for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  return (h >>> 8) % 5;
+};
 export function Avatar({ name, size, muted = false }) {
   const text = String(name || "");
   const hash = [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   const initials = text.split(/\s+/).slice(0, 2).map((w) => w[0]).join("");
   return (
     <span
-      className={cn("wf-avatar", `wf-avatar--${hash % AVATAR_TONES}`, size && `wf-avatar--${size}`, muted && "is-muted")}
+      className={cn("wf-avatar", `wf-avatar--${hash % AVATAR_TONES}`, `wf-avatar--p${personTone(text)}`, size && `wf-avatar--${size}`, muted && "is-muted")}
       aria-hidden="true"
     >
       {initials}
@@ -178,6 +184,7 @@ export function Segmented({ options, value, onChange, label, line = false }) {
             className={cn(active && "is-active")}
             onClick={() => onChange(o.value)}
           >
+            {o.icon && <o.icon aria-hidden />}
             {o.label}
             {o.count > 0 && <b aria-label={`${o.count} ממתינים`}>{o.count}</b>}
           </button>

@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { addDays } from "date-fns";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { recordAudit } from "./auditLog";
-import { AlertTriangle, Check, ChevronLeft, ChevronRight, Clock, Palmtree, X } from "lucide-react";
+import { AlertTriangle, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, Palmtree, X } from "lucide-react";
 import { dataClient } from "@/api/client";
 import { cn } from "@/lib/utils";
 import {
@@ -17,7 +17,8 @@ import {
 } from "@/constants/scheduling";
 import { groupVacationRequests, enumerateDateStrs } from "@/lib/vacationRequestGrouping";
 import { useConfirmations, useConstraintsWindow, useSubmissions, useTeam, useToday, useUnavailabilities, useVacations, useWeekShifts } from "./data";
-import { SHIFTS, clockLabel, countLabel, dayName, deadlineLabel, numericDate, rangeLabel, shiftInfo, weekRange } from "./domain";
+import { SHIFTS, clockLabel, countLabel, dayName, deadlineLabel, numericDate, rangeLabel, shiftInfo, weekRange, weekRangeYear } from "./domain";
+import { ManagerHero } from "./ManagerUI";
 import ScheduleEditor, { weekAt } from "./ScheduleEditor";
 import { Avatar, Badge, Button, Confirm, EmptyState, ErrorState, Notice, SectionTitle, Segmented, Segments, Sheet, Skeleton, Switch, toast } from "./ui";
 
@@ -377,23 +378,46 @@ export default function ManagerShifts() {
   const go = (n) => setParams(n === 0 ? {} : n === 1 ? { tab: "next" } : { week: String(n) }, { replace: true });
   const members = new Set(team.members.map((m) => m.name));
   const pending = groupVacationRequests(vacations.rows.filter((v) => v.status === "pending" && members.has(v.agent_name))).length;
-  const start = weekAt(weekStart, offset);
+  // Constraints are collected for the coming week.
+  const start = weekAt(weekStart, tab === "constraints" ? 1 : offset);
+  const from = formatDateStr(start);
+  const week = useWeekShifts(start);
+  // While a draft is open the panel counts what the editor shows.
+  const [edited, setEdited] = useState(null);
+  const onCount = useCallback((counts) => setEdited(counts), []);
+  const counts =
+    schedule && edited?.from === from
+      ? edited
+      : { total: week.rows.length, agents: new Set(week.rows.map((r) => r.agent_name)).size };
+  const loading = week.isPending || vacations.isPending || team.isPending;
 
   return (
     <div className="wf-stack">
-      <div className="wf-title wf-title--row">
-        <h1>סידור עבודה</h1>
-        {schedule && (
-          <div className="wf-weeknav" role="group" aria-label="מעבר בין שבועות">
-            <button type="button" className="wf-icon-btn" onClick={() => go(offset - 1)} aria-label="השבוע הקודם">
+      <ManagerHero
+        title="סידור עבודה"
+        label="סיכום הסידור"
+        sub={
+          <>
+            <CalendarDays aria-hidden />
+            <span aria-live="polite">{weekRangeYear(start)}</span>
+          </>
+        }
+        action={schedule && (
+          <div className="wf-glass wf-glass--pair" role="group" aria-label="מעבר בין שבועות">
+            <button type="button" onClick={() => go(offset - 1)} aria-label="השבוע הקודם">
               <ChevronRight aria-hidden />
             </button>
-            <button type="button" className="wf-icon-btn" onClick={() => go(offset + 1)} aria-label="השבוע הבא">
+            <button type="button" onClick={() => go(offset + 1)} aria-label="השבוע הבא">
               <ChevronLeft aria-hidden />
             </button>
           </div>
         )}
-      </div>
+        metrics={[
+          { key: "shifts", value: loading ? "–" : counts.total, label: "משמרות" },
+          { key: "agents", value: loading ? "–" : counts.agents, label: "נציגים", tone: "mint" },
+          { key: "timeoff", value: loading ? "–" : pending, label: "בקשות חופש", tone: "amber" },
+        ]}
+      />
       <Segmented
         label="ניהול משמרות"
         value={schedule ? (offset === 0 ? "current" : offset === 1 ? "next" : "other") : tab}
@@ -410,7 +434,7 @@ export default function ManagerShifts() {
           מוצג שבוע {offset < 0 ? "שחלף" : "עתידי"}: {weekRange(start)}
         </Notice>
       )}
-      {schedule && <ScheduleEditor key={formatDateStr(start)} weekStart={start} offset={offset} />}
+      {schedule && <ScheduleEditor key={from} weekStart={start} offset={offset} onCount={onCount} />}
       {tab === "constraints" && <ConstraintsOverview weekStart={weekStart} />}
       {tab === "timeoff" && <TimeOffQueue weekStart={weekStart} />}
     </div>

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { recordAudit } from "./auditLog";
-import { Ban, CalendarDays, Coffee, KeyRound, LayoutGrid, Mail, Pencil, Phone, Trash2, UserPlus, UsersRound } from "lucide-react";
+import { Ban, CalendarDays, Check, ChevronDown, ChevronLeft, Coffee, KeyRound, LayoutGrid, ListFilter, Mail, Pencil, Phone, Trash2, UserRoundPlus, UsersRound, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AGENT_MODULES, AGENT_MODULE_IDS, modulesForPicker } from "@/constants/agentModules";
 import { PASSWORD_MIN_LENGTH, PASSWORD_MIN_LENGTH_MSG } from "@/lib/agentAuth";
@@ -16,10 +16,11 @@ import {
   updateManagedAgentModules,
 } from "@/lib/agentsApi";
 import { useMe, useTeamStatus } from "./data";
-import { BREAKS, STATUS, breaksOf, slotEnd, slotPhase, slotStart } from "./domain";
+import { BREAKS, STATUS, breaksOf, countLabel, slotEnd, slotPhase, slotStart } from "./domain";
+import { ManagerHero } from "./ManagerUI";
 import { SearchBox } from "./PeoplePicker";
 import { enterDemo, renameInDemoStore } from "./session";
-import { Avatar, Badge, Button, Confirm, EmptyState, ErrorState, Field, IconTile, Notice, Sheet, Skeleton, Switch, Time, toast } from "./ui";
+import { Avatar, Badge, Button, Confirm, EmptyState, ErrorState, Field, IconTile, Notice, SectionTitle, Sheet, Skeleton, Switch, Time, toast } from "./ui";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -189,6 +190,39 @@ const Fact = ({ icon, label, children, end }) => (
   </div>
 );
 
+// The panel sums every active employee into four groups; the menu keeps the exact states.
+const GROUPS = {
+  working: { label: "זמינים", tone: "mint", keys: ["working"] },
+  break: { label: "בהפסקה", tone: "amber", keys: ["break"] },
+  vacation: { label: "בחופש", keys: ["vacation"] },
+  offshift: { label: "מחוץ למשמרת", tone: "low", keys: ["before", "after", "off", "unpublished"] },
+};
+
+function FilterSheet({ filters, value, onPick, onClose }) {
+  return (
+    <Sheet open onClose={onClose} title="סינון לפי מצב">
+      <div className="wf-options" role="group" aria-label="סינון לפי מצב">
+        {filters.map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            className="wf-option wf-option--row"
+            aria-pressed={value === f.key}
+            onClick={() => {
+              onPick(f.key);
+              onClose();
+            }}
+          >
+            <strong>{f.label}</strong>
+            <b>{f.count}</b>
+            {value === f.key && <Check aria-hidden />}
+          </button>
+        ))}
+      </div>
+    </Sheet>
+  );
+}
+
 export default function ManagerTeam() {
   const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
@@ -197,6 +231,7 @@ export default function ManagerTeam() {
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState(null);
   const [dialog, setDialog] = useState(null); // create | edit | password | access | delete | block
+  const [filtering, setFiltering] = useState(false);
 
   const change = useMutation({
     mutationFn: ({ fn }) => fn(),
@@ -224,16 +259,29 @@ export default function ManagerTeam() {
       nextBreak: breaksOf(breakDay.registrations, u.name).find((r) => slotPhase(r.time_slot, today, now) === "next"),
     }))
     .sort((a, b) => Number(a.isAdmin) - Number(b.isAdmin) || a.name.localeCompare(b.name, "he"));
-  const filter = params.get("status") || "all";
+  const members = everyone.filter((u) => !u.isAdmin).length;
+  const matches = (u, key) => key === "all" || (GROUPS[key]?.keys || [key]).includes(u.key);
+  const asked = params.get("status");
+  const filter = GROUPS[asked] || STATUS[asked] || ["unpublished", "blocked"].includes(asked) ? asked : "all";
   const filters = [
-    { key: "all", label: "כולם", count: everyone.length },
-    ...["working", "break", "before", "after", "vacation", "off"].map((key) => ({ key, label: STATUS[key].label })),
+    { key: "all", label: "כולם", count: members },
+    ...Object.entries(GROUPS).map(([key, { label }]) => ({ key, label })),
+    ...["before", "after", "off"].map((key) => ({ key, label: STATUS[key].label })),
     { key: "unpublished", label: "ללא סידור" },
     { key: "blocked", label: "חסומים" },
   ]
-    .map((f) => ({ ...f, count: f.count ?? everyone.filter((u) => u.key === f.key).length }))
-    .filter((f) => f.count > 0 || f.key === filter);
-  const shown = everyone.filter((u) => (filter === "all" || u.key === filter) && u.name.includes(query.trim()));
+    .map((f) => ({ ...f, count: f.count ?? everyone.filter((u) => matches(u, f.key)).length }))
+    // An exact state that is the whole "off shift" group would only repeat it.
+    .filter((f, _, all) =>
+      GROUPS[f.key] || f.key === filter || (f.count > 0 && !(GROUPS.offshift.keys.includes(f.key) && f.count === all.find((g) => g.key === "offshift").count))
+    );
+  const pick = (key) => setParams(key === "all" ? {} : { status: key }, { replace: true });
+  const current = filters.find((f) => f.key === filter);
+  const shown = everyone.filter((u) => matches(u, filter) && u.name.includes(query.trim()));
+  const clear = () => {
+    setQuery("");
+    pick("all");
+  };
   const user = everyone.find((u) => u.id === openId) || null;
   const self = user && user.id === session?.userId;
   const badge = (u) =>
@@ -243,88 +291,138 @@ export default function ManagerTeam() {
         ? { tone: "danger", label: "חסום" }
         : u.key === "unpublished"
           ? { tone: "muted", label: "ללא סידור" }
-          : { tone: STATUS[u.key].tone, label: STATUS[u.key].one };
+          : { tone: STATUS[u.key].tone, label: u.key === "working" ? "זמין/ה" : STATUS[u.key].one };
   const shiftText = (u) => u.status?.shift && `${u.status.shift.start} – ${u.status.shift.end}`;
+
+  // The manager account is listed apart: it is not one of the employees being counted.
+  const agents = shown.filter((u) => !u.isAdmin);
+  const admins = shown.filter((u) => u.isAdmin);
+  const row = (u) => {
+    const b = badge(u);
+    return (
+      <li key={u.id}>
+        <button type="button" className={cn("wf-row wf-row--link", u.blocked && "is-past")} onClick={() => setOpenId(u.id)}>
+          <Avatar name={u.name} muted={u.blocked} />
+          <span className="wf-row__text">
+            <strong>
+              {u.name}
+              {u.id === session?.userId && <small> (אתם)</small>}
+            </strong>
+            <small>
+              {shiftText(u) ? (
+                <>
+                  {u.status.shift.label} · <Time>{shiftText(u)}</Time>
+                </>
+              ) : u.isAdmin ? (
+                "לא נכלל במניין הנציגים"
+              ) : u.key === "vacation" ? (
+                "חופשה מאושרת"
+              ) : (
+                "ללא משמרת היום"
+              )}
+            </small>
+          </span>
+          <span className="wf-team__break">
+            {u.nextBreak && u.status?.shift && (
+              <>
+                הפסקה ב־<Time>{slotStart(u.nextBreak.time_slot)}</Time>
+              </>
+            )}
+          </span>
+          <Badge live tone={b.tone}>
+            {b.label}
+          </Badge>
+          <ChevronLeft aria-hidden />
+        </button>
+      </li>
+    );
+  };
 
   return (
     <div className="wf-stack">
-      <div className="wf-title wf-title--row">
-        <div>
-          <h1>הצוות</h1>
-          <p>{people.length} נציגים פעילים</p>
-        </div>
-        <Button icon={UserPlus} size="md" onClick={() => setDialog("create")}>
-          הוספת נציג
-        </Button>
-      </div>
-      <SearchBox value={query} onChange={setQuery} label="חיפוש לפי שם" />
-      <div className="wf-filters" role="group" aria-label="סינון לפי מצב">
-        {filters.map((f) => (
-          <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => setParams(f.key === "all" ? {} : { status: f.key }, { replace: true })}>
-            {f.label} <b>{f.count}</b>
+      <ManagerHero
+        title="הצוות שלי"
+        label="מצב הצוות"
+        sub={
+          <>
+            <UsersRound aria-hidden />
+            {countLabel(people.length, "נציג פעיל אחד", "נציגים פעילים")}
+            {members > people.length && ` מתוך ${members}`}
+          </>
+        }
+        action={
+          <button type="button" className="wf-glass" onClick={() => setDialog("create")}>
+            <span>
+              <UserRoundPlus aria-hidden /> הוספת נציג
+            </span>
           </button>
-        ))}
-      </div>
-      {shown.length ? (
-        <ul className="wf-card wf-list wf-team">
-          {shown.map((u) => {
-            const b = badge(u);
-            return (
-              <li key={u.id}>
-                <button type="button" className={cn("wf-row wf-row--link", u.blocked && "is-past")} onClick={() => setOpenId(u.id)}>
-                  <Avatar name={u.name} muted={u.blocked} />
-                  <span className="wf-row__text">
-                    <strong>
-                      {u.name}
-                      {u.id === session?.userId && <small> (אתם)</small>}
-                    </strong>
-                    <small>
-                      {shiftText(u) ? (
-                        <>
-                          {u.status.shift.label} · <Time>{shiftText(u)}</Time>
-                        </>
-                      ) : u.isAdmin ? (
-                        "ניהול המוקד"
-                      ) : u.key === "vacation" ? (
-                        "חופשה מאושרת"
-                      ) : (
-                        "ללא משמרת היום"
-                      )}
-                    </small>
-                  </span>
-                  <span className="wf-team__break">
-                    {u.nextBreak && u.status?.shift && (
-                      <>
-                        הפסקה ב־<Time>{slotStart(u.nextBreak.time_slot)}</Time>
-                      </>
-                    )}
-                  </span>
-                  <Badge tone={b.tone}>{b.label}</Badge>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <div className="wf-card">
-          <EmptyState
-            icon={UsersRound}
-            title="לא נמצאו נציגים"
-            action={
-              <Button
-                variant="soft"
-                onClick={() => {
-                  setQuery("");
-                  setParams({}, { replace: true });
-                }}
-              >
-                הצגת כל הצוות
-              </Button>
-            }
-          />
+        }
+        metrics={Object.entries(GROUPS).map(([key, g]) => ({
+          key,
+          label: g.label,
+          tone: g.tone,
+          value: filters.find((f) => f.key === key).count,
+          pressed: filter === key,
+          onClick: () => pick(filter === key ? "all" : key),
+        }))}
+      />
+      <SearchBox
+        value={query}
+        onChange={setQuery}
+        label="חיפוש לפי שם"
+        action={
+          <button type="button" className="wf-icon-btn" onClick={() => setFiltering(true)} aria-label="אפשרויות סינון">
+            <ListFilter aria-hidden />
+          </button>
+        }
+      />
+      <div className="wf-only-desktop">
+        <div className="wf-filters" role="group" aria-label="סינון לפי מצב">
+          {filters.map((f) => (
+            <button key={f.key} type="button" aria-pressed={filter === f.key} onClick={() => pick(f.key)}>
+              {f.label} <b>{f.count}</b>
+            </button>
+          ))}
         </div>
-      )}
+      </div>
+      <section>
+        <SectionTitle
+          action={
+            <button type="button" className="wf-link wf-filterlink" onClick={() => setFiltering(true)}>
+              סינון לפי מצב <ChevronDown aria-hidden />
+            </button>
+          }
+        >
+          {filter === "all" ? "כל הנציגים" : current.label}
+        </SectionTitle>
+        {filter !== "all" && (
+          <button type="button" className="wf-clearfilter" onClick={() => pick("all")}>
+            <X aria-hidden /> ניקוי הסינון ({current.count})
+          </button>
+        )}
+        {agents.length > 0 && <ul className="wf-card wf-list wf-team">{agents.map(row)}</ul>}
+        {admins.length > 0 && (
+          <>
+            <h3 className="wf-sublabel">ניהול המוקד</h3>
+            <ul className="wf-card wf-list wf-team">{admins.map(row)}</ul>
+          </>
+        )}
+        {!shown.length && (
+          <div className="wf-card">
+            <EmptyState
+              icon={UsersRound}
+              title="לא נמצאו נציגים"
+              action={
+                <Button variant="soft" onClick={clear}>
+                  הצגת כל הצוות
+                </Button>
+              }
+            />
+          </div>
+        )}
+      </section>
 
+      {filtering && <FilterSheet filters={filters} value={filter} onPick={pick} onClose={() => setFiltering(false)} />}
       {user && !dialog && (
         <Sheet open side onClose={() => setOpenId(null)} title={
             <span className="wf-sheet__who">

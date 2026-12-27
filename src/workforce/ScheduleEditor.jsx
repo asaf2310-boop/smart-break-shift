@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { addDays } from "date-fns";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CalendarPlus, Check, Clock, MessageSquare, Palmtree, Plus, RotateCcw, Send, Sparkles, X } from "lucide-react";
+import { AlertTriangle, CalendarPlus, Check, Clock, MessageSquare, Palmtree, PenLine, Plus, RotateCcw, Send, Sparkles, Sun, Sunset, X } from "lucide-react";
 import { dataClient } from "@/api/client";
 import { cn } from "@/lib/utils";
 import {
@@ -19,11 +19,12 @@ import { getDemoScheduleSmsLog, resendScheduleSmsNotifications, sendScheduleSmsN
 import { refreshScheduleQueriesAfterPublish } from "@/lib/shiftScheduleQuery";
 import { recordAudit } from "./auditLog";
 import { useTeam, useToday, useUnavailabilities, useVacations, useWeekShifts } from "./data";
-import { clockLabel, countLabel, dayName, isHolidayEve, longDate, numericDate, shiftInfo, weekRange } from "./domain";
+import { clockLabel, countLabel, dayName, isHolidayEve, longDate, numericDate, shiftInfo, weekMonth, weekRange } from "./domain";
 import PeoplePicker from "./PeoplePicker";
 import { Avatar, Badge, Button, Confirm, EmptyState, ErrorState, Notice, Sheet, Skeleton, Switch, Time, toast } from "./ui";
 
 const shiftTypes = (dateStr) => (isHolidayEve(dateStr) ? ["holiday_eve"] : ["morning", "evening"]);
+const SHIFT_ICONS = { morning: Sun, evening: Sunset, holiday_eve: Sun };
 const cellKey = (dateStr, type) => `${dateStr}|${type}`;
 const allKeys = (days) => days.flatMap((d) => shiftTypes(d).map((t) => cellKey(d, t)));
 
@@ -147,7 +148,7 @@ function PublishSheet({ open, onClose, onPublish, busy, weekStart, relation, map
   );
 }
 
-export default function ScheduleEditor({ weekStart, offset }) {
+export default function ScheduleEditor({ weekStart, offset, onCount }) {
   const { today } = useToday();
   const queryClient = useQueryClient();
   const days = useMemo(() => getWeekDays(weekStart).map(formatDateStr), [weekStart]);
@@ -174,6 +175,11 @@ export default function ScheduleEditor({ weekStart, offset }) {
   const map = draft || base;
   const dirty = signature(map) !== signature(base);
   const total = recordsOf(map).length;
+  const agents = new Set(Object.values(map).flat()).size;
+  const ready = !shifts.isPending;
+  useEffect(() => {
+    if (ready) onCount({ from, total, agents });
+  }, [onCount, ready, from, total, agents]);
   const relation = { "-1": "שבוע שעבר", 0: "השבוע", 1: "שבוע הבא" }[offset] || `שבוע ${weekRange(weekStart)}`;
 
   const typeOf = (name, dateStr) => shiftTypes(dateStr).find((t) => map[cellKey(dateStr, t)]?.includes(name)) || null;
@@ -263,6 +269,8 @@ export default function ScheduleEditor({ weekStart, offset }) {
   const canGenerate = offset >= 1 || !published;
   const coverage = (dateStr) => shiftTypes(dateStr).map((t) => ({ type: t, count: map[cellKey(dateStr, t)].length }));
 
+  const staff = (dateStr) => countLabel(coverage(dateStr).reduce((n, c) => n + c.count, 0), "נציג אחד", "נציגים");
+
   const cellView = (name, dateStr) => {
     const type = typeOf(name, dateStr);
     const vacation = onVacation(name, dateStr);
@@ -273,15 +281,10 @@ export default function ScheduleEditor({ weekStart, offset }) {
   return (
     <div className={cn("wf-stack", (dirty || (!published && total > 0)) && "wf-has-cta")}>
       <section className="wf-weekhead" aria-label="מצב הסידור">
-        <div>
-          <h2>{weekRange(weekStart)}</h2>
-          <p>
-            {countLabel(total, "משמרת אחת", "משמרות")}, {countLabel(new Set(Object.values(map).flat()).size, "נציג אחד", "נציגים")}
-          </p>
-        </div>
+        <h2>{weekMonth(weekStart)}</h2>
         <div className="wf-weekhead__badges">
           {dirty && published && <Badge tone="warn">שינויים שלא פורסמו</Badge>}
-          <Badge tone={published ? "ok" : "warn"}>{published ? "פורסם" : total ? "טיוטה" : "טרם פורסם"}</Badge>
+          <Badge live tone={published ? "ok" : "warn"}>{published ? "פורסם" : total ? "טיוטה" : "טרם פורסם"}</Badge>
         </div>
       </section>
 
@@ -329,21 +332,23 @@ export default function ScheduleEditor({ weekStart, offset }) {
       <div className="wf-dayview">
         <div className="wf-datestrip" role="tablist" aria-label="ימי השבוע">
           {days.map((d) => (
-            <button key={d} type="button" role="tab" aria-selected={d === day} className={cn(d === day && "is-active", d === today && "is-today")} onClick={() => setDay(d)}>
+            <button key={d} type="button" role="tab" aria-selected={d === day} aria-label={`${longDate(d)}${d === today ? ", היום" : ""}: ${staff(d)}`} className={cn(d === day && "is-active", d === today && "is-today")} onClick={() => setDay(d)}>
               <small>{dayName(d)}</small>
-              <strong>{numericDate(d)}</strong>
-              <em>{coverage(d).reduce((n, c) => n + c.count, 0)}</em>
-              <span className="sr-only">נציגים</span>
+              <strong>{Number(d.slice(8))}</strong>
+              <em>{staff(d)}</em>
             </button>
           ))}
         </div>
         {shiftTypes(day).map((type) => {
           const info = shiftInfo(dbType(type), day);
           const names = map[cellKey(day, type)];
+          const Icon = SHIFT_ICONS[type];
           return (
             <section key={type} className={cn("wf-card wf-shiftgroup", `is-${dbType(type)}`)}>
               <header>
-                <h3>{info.label}</h3>
+                <h3>
+                  <Icon aria-hidden /> {info.label}
+                </h3>
                 <Time>
                   {info.start} – {info.end}
                 </Time>
@@ -364,7 +369,8 @@ export default function ScheduleEditor({ weekStart, offset }) {
                             {v.vacation ? "בחופשה" : "לא זמין"}
                           </Badge>
                         )}
-                        <span className="wf-link">עריכה</span>
+                        <PenLine aria-hidden />
+                        <span className="sr-only">עריכה</span>
                       </button>
                     </li>
                   );

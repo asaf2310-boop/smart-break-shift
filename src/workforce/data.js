@@ -23,13 +23,20 @@ import { dayStatus } from "./domain";
 
 const listeners = new Set();
 let timer = null;
+const tick = () => listeners.forEach((l) => l());
+// A phone pauses timers in the background: catch up the moment the screen is back.
+const onVisible = () => document.visibilityState === "visible" && tick();
 function subscribeClock(fn) {
   listeners.add(fn);
-  if (!timer) timer = setInterval(() => listeners.forEach((l) => l()), 1000);
+  if (!timer) {
+    timer = setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", onVisible);
+  }
   return () => {
     listeners.delete(fn);
     if (!listeners.size) {
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
       timer = null;
     }
   };

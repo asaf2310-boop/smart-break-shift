@@ -40,6 +40,22 @@ const MANAGER_NAV = [
   { to: "/admin/users", label: "צוות", icon: UsersRound },
 ];
 
+// These three screens have their own visual language (manager.css).
+const MANAGER_SCREENS = ["/admin", "/admin/shifts", "/admin/users"];
+
+/** The class sits on <html>, so sheets and menus rendered outside the frame get it too. */
+function useManagerSkin(isManager, pathname) {
+  const on = isManager && MANAGER_SCREENS.includes(pathname.replace(/(.)\/+$/, "$1"));
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle("wf-m", on);
+    return () => document.documentElement.classList.remove("wf-m");
+  }, [on]);
+  useEffect(() => {
+    // Ready before the first visit, so the text does not change shape on arrival.
+    if (isManager) document.fonts?.load?.('600 16px "WFM Text"', "א1");
+  }, [isManager]);
+}
+
 /** Demo-wide actions, shared by the header menus and the profile screen. */
 export function useDemoActions() {
   const navigate = useNavigate();
@@ -221,6 +237,7 @@ export default function AppShell({ children }) {
     reloadIfStale();
   }, [pathname]);
   const [stuck, setStuck] = useState(false);
+  useManagerSkin(isManager, pathname);
   useScrollMemory();
   useEffect(() => {
     const onScroll = () => setStuck(window.scrollY > 6);

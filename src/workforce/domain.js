@@ -116,6 +116,17 @@ export function rangeLabel(from, to) {
     ? `\u2066${a.getDate()}–${b.getDate()}\u2069 ב${fmt(b, "MMMM")}`
     : `${shortDate(a)} – ${shortDate(b)}`;
 }
+/** The week with its year, and the month (or months) it falls in. */
+export function weekRangeYear(weekStart) {
+  const end = addDays(weekStart, 4);
+  if (weekStart.getFullYear() !== end.getFullYear()) return `${fmt(weekStart, "d בMMMM yyyy")} – ${fmt(end, "d בMMMM yyyy")}`;
+  return `${rangeLabel(weekStart, end)} ${end.getFullYear()}`;
+}
+export function weekMonth(weekStart) {
+  const end = addDays(weekStart, 4);
+  if (weekStart.getMonth() === end.getMonth()) return fmt(end, "LLLL yyyy");
+  return `${fmt(weekStart, weekStart.getFullYear() === end.getFullYear() ? "LLLL" : "LLLL yyyy")} – ${fmt(end, "LLLL yyyy")}`;
+}
 export const weekRange = (weekStart) => rangeLabel(weekStart, addDays(weekStart, 4));
 
 export function relativeDay(dateStr, todayStr) {
