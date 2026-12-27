@@ -1,13 +1,14 @@
 /*
- * Employee screens: home, breaks, shifts and profile, with their sheets.
+ * Every employee screen, and the manager home, profile and audit log, with their sheets.
  * AppShell puts `wf-e` on <html> beside `wf-m`, so everything here builds on manager.css.
+ * `wf-mgr` marks the manager, whose frame and headings keep the size of the manager boards.
  */
 
 /* ── Frame ───────────────────────────────────────────────── */
 @media (max-width: 1023px) {
-  html.wf-e { --wf-nav-h: 62px; }
-  html.wf-e .wf-header { min-height: calc(var(--wf-safe-t) + 70px); }
-  html.wf-e .wf-header__logo img { width: 65px; }
+  html.wf-e:not(.wf-mgr) { --wf-nav-h: 62px; }
+  html.wf-e:not(.wf-mgr) .wf-header { min-height: calc(var(--wf-safe-t) + 70px); }
+  html.wf-e:not(.wf-mgr) .wf-header__logo img { width: 65px; }
   html.wf-e .wf-page { padding-bottom: calc(var(--wf-nav-h) + var(--wf-safe-b) + 22px); }
   html.wf-e .wf-page:has(.wf-has-cta) { padding-bottom: calc(var(--wf-nav-h) + var(--wf-safe-b) + 92px); }
 }
@@ -190,11 +191,35 @@ html.wf-e .wf-profile .wf-row__text strong { font-size: 15px; }
 html.wf-e .wf-profile .wf-tile { width: 34px; height: 34px; }
 html.wf-e .wf-profile .is-danger strong { color: #b32c3d; }
 
+/* ── Manager: home, profile, audit log ──────────────────── */
+html.wf-mgr.wf-e .wf-mhero h1 { font-size: 32px; letter-spacing: -1.1px; }
+html.wf-mgr.wf-e .wf-mhero--profile h1 { font-size: 28px; letter-spacing: -0.8px; }
+@media (max-width: 739px) { html.wf-e .wf-mhome .wf-cols > * + * { margin-top: 18px; } }
+.wf-mhero__metrics > a::before { content: ""; position: absolute; z-index: -1; inset: -7px 3px -9px; border-radius: 13px; transition: background-color 120ms ease; }
+.wf-mhero__metrics > a:active::before { background: rgb(255 255 255 / 15%); }
+.wf-teambar { margin-top: 17px; }
+.wf-teambar .wf-segments { height: 8px; }
+.wf-teambar__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 14px; margin-bottom: -10px; font-size: 13px; font-weight: 430; color: #dce5ff; }
+.wf-teambar__foot > * { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+.wf-teambar__foot i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+.wf-teambar__foot i.is-hollow { background: none; box-shadow: inset 0 0 0 1.5px #b8c6ee; }
+.wf-teambar .wf-segments i.is-hollow { box-shadow: inset 0 0 0 1.5px #b8c6ee; }
+.wf-teambar__foot b { font-weight: 600; color: #fff; }
+.wf-me.is-plain::after { content: none; }
+html.wf-e .wf-mhome .wf-row { min-height: 65px; }
+html.wf-e .wf-audit .wf-row { align-items: flex-start; padding-block: 13px; }
+html.wf-e .wf-audit .wf-row__time { font-size: 15px; line-height: 21px; }
+html.wf-e .wf-auditlog .wf-filters button { min-height: 44px; }
+
 /* ── Narrow phones ───────────────────────────────────────── */
 @media (max-width: 374px) {
   html.wf-e .wf-mhero { padding: 16px 14px; }
   html.wf-e .wf-mhero h1 { font-size: 25px; }
   html.wf-e .wf-mhero--profile h1 { font-size: 23px; }
+  html.wf-mgr.wf-e .wf-mhero h1 { font-size: 26px; }
+  html.wf-e .wf-auditlog .wf-filters { gap: 6px; }
+  html.wf-e .wf-auditlog .wf-filters button { padding-inline: 9px; font-size: 13px; }
+  html.wf-mgr.wf-e .wf-mhero--profile h1 { font-size: 23px; }
   html.wf-e .wf-me .wf-avatar { width: 52px; height: 52px; font-size: 20px; }
   .wf-me::after { width: 15px; height: 15px; border-width: 2px; }
   .wf-shiftline .wf-lead { font-size: 27px; gap: 8px; }
@@ -225,6 +250,7 @@ html.wf-e .wf-profile .is-danger strong { color: #b32c3d; }
   html.wf-e .wf-ruler__now { height: 31px; }
 }
 @media (hover: hover) {
+  .wf-mhero__metrics > a:hover::before { background: rgb(255 255 255 / 9%); }
   .wf-weekswitch:hover { background: #f8fafe; }
   html.wf-e .wf-slots .wf-slot.is-free:not(.is-picked):hover { box-shadow: 0 0 0 1.5px #9fb0f3; }
   html.wf-e .wf-actions > *:not(.is-lead):hover { background: #f8fafe; }

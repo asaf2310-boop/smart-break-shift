@@ -512,9 +512,10 @@ for (const [label, iso, clock] of [
   checks[`clock: ${label}`] = async (page) => {
     await page.clock.install({ time: new Date(iso) });
     await enter(page, "manager");
-    await seen(page.locator(".wf-legend"));
-    assert.match(await page.locator(".wf-greeting").innerText(), new RegExp(clock));
-    const counts = await page.locator(".wf-legend b").allInnerTexts();
+    const hero = page.getByRole("region", { name: "מצב הצוות עכשיו" });
+    await seen(hero);
+    assert.match(await hero.locator(".wf-mhero__sub").innerText(), new RegExp(clock));
+    const counts = await hero.locator("a b").allInnerTexts();
     assert.equal(counts.map(Number).reduce((a, b) => a + b, 0), 9);
     await switchRole(page);
     assert.match(await page.locator(".wf-ehome .wf-mhero").innerText(), new RegExp(`משמרת[^]*עכשיו ${clock}`));
@@ -735,11 +736,49 @@ checks["employee short screens: the end of every screen scrolls clear of the bar
   }
 };
 
+checks["manager home, profile and audit: figures come from the team and lead to it"] = async (page) => {
+  await enter(page, "manager");
+  const figures = async () => (await page.locator(".wf-mhero__metrics b").allInnerTexts()).map(Number);
+  const [working, onBreak] = await figures();
+  assert.equal(await page.locator(".wf-segments i").count(), 9, "one mark for each active employee");
+  assert.equal(await page.locator(".wf-mhome .wf-countdown").count(), onBreak);
+  const pending = Number((await page.getByText(/בקשות חופש לאישור/).innerText()).match(/\d+/)[0]);
+  await page.locator(".wf-mhero__metrics a").nth(1).click();
+  await page.waitForURL(/status=break/);
+  assert.equal(await page.locator(".wf-team li").count(), onBreak);
+  await page.goto(`${BASE}/profile`);
+  await seen(page.getByText("זמינים עכשיו"));
+  await page.waitForFunction(() => !document.querySelector(".wf-mhero__metrics").innerText.includes("–"));
+  assert.deepEqual(await figures(), [9, working, pending]);
+  await page.getByRole("link", { name: /יומן ביקורת/ }).click();
+  await seen(page.locator(".wf-audit li"));
+  const groups = await figures();
+  assert.equal(groups.reduce((a, b) => a + b, 0), await page.locator(".wf-audit li").count(), "every action belongs to one group");
+  for (const [i, name] of ["הפסקות", "חופשות וסידור", "צוות"].entries()) {
+    await page.getByRole("button", { name, exact: true }).click();
+    assert.equal(await page.locator(".wf-audit li").count(), groups[i], name);
+  }
+  for (const [width, height] of [[390, 560], [320, 480]]) {
+    await page.setViewportSize({ width, height });
+    for (const path of ["/", "/profile", "/admin/security-audit"]) {
+      await page.goto(`${BASE}${path}`);
+      await seen(page.locator(".wf-page:not(:has(.wf-skeleton)) .wf-mhero"));
+      await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+      const [end, bar, wide] = await page.evaluate(() => [
+        Math.max(...[...document.querySelectorAll(".wf-page :is(a, button, .wf-card)")].map((e) => e.getBoundingClientRect().bottom)),
+        document.querySelector(".wf-tabbar").getBoundingClientRect().top,
+        document.documentElement.scrollWidth - innerWidth,
+      ]);
+      assert.ok(end <= bar + 1 && wide <= 0, `${path} at ${width}x${height}`);
+    }
+  }
+};
+
 function seen(locator) {
   return locator.first().waitFor({ state: "visible", timeout: 6000 });
 }
 // The manager home and the employee home.
-const HOME = ".wf-greeting, .wf-ehome";
+const HOME = ".wf-mhome, .wf-ehome";
 const slot = (page, time) => page.locator("#wf-slots .wf-slot", { hasText: time });
 const nav = (page, label) => page.locator(".wf-tabbar a", { hasText: label }).click();
 const store = (page, fn) => page.evaluate(`(${fn})(JSON.parse(localStorage.getItem("${STORE}")))`);

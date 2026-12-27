@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { CalendarDays, ChevronLeft, ClipboardList, Coffee, Download, LogOut, Palmtree, Repeat2, RotateCcw, ScrollText, UsersRound } from "lucide-react";
 import { useAgentModules } from "@/hooks/useAgentModules";
 import { useDemoActions, useInstall } from "./AppShell";
-import { useBreakDay, useMe, useMyWeek, useToday, useVacations } from "./data";
+import { groupVacationRequests } from "@/lib/vacationRequestGrouping";
+import { useBreakDay, useMe, useMyWeek, useTeamStatus, useToday, useVacations } from "./data";
 import { STATUS, breaksOf, dayStatus, slotPhase, slotStart } from "./domain";
 import { Hero } from "./ManagerUI";
 import { Avatar, Badge, Confirm, IconTile, SectionTitle } from "./ui";
@@ -72,6 +73,32 @@ function EmployeeHero({ name, showBreaks, showShifts }) {
   );
 }
 
+/** The manager, and the three numbers of the team they run. */
+function ManagerHero({ name }) {
+  const team = useTeamStatus();
+  const active = new Set(team.team.names);
+  const pending = groupVacationRequests(team.vacations.filter((v) => v.status === "pending" && active.has(v.agent_name))).length;
+  const show = (n) => (team.isPending || team.isError ? "–" : n);
+  return (
+    <Hero
+      className="wf-mhero--profile"
+      label="הפרופיל שלי"
+      lead={
+        <span className="wf-me is-plain">
+          <Avatar name={name} size="xl" />
+        </span>
+      }
+      title={name}
+      sub="ניהול המוקד"
+      metrics={[
+        { key: "people", value: show(team.people.length), label: "נציגים פעילים" },
+        { key: "working", value: show(team.people.filter((p) => p.status.key === "working").length), label: "זמינים עכשיו", tone: "mint" },
+        { key: "pending", value: show(pending), label: pending === 1 ? "בקשה לאישור" : "בקשות לאישור", tone: "amber" },
+      ]}
+    />
+  );
+}
+
 export default function Profile() {
   const { name, isManager } = useMe();
   const { hasModule } = useAgentModules();
@@ -81,13 +108,7 @@ export default function Profile() {
   return (
     <div className="wf-stack wf-profile">
       {isManager ? (
-        <div className="wf-identity">
-          <Avatar name={name} size="xl" />
-          <div>
-            <h1>{name}</h1>
-            <p>ניהול המוקד</p>
-          </div>
-        </div>
+        <ManagerHero name={name} />
       ) : (
         <EmployeeHero name={name} showBreaks={hasModule("breaks")} showShifts={hasModule("shifts")} />
       )}
@@ -97,10 +118,10 @@ export default function Profile() {
         <div className="wf-card wf-list">
           {isManager ? (
             <>
-              <Row icon={Coffee} tone="blue" title="ניהול הפסקות" to="/admin" />
+              <Row icon={Coffee} tone="mint" title="ניהול הפסקות" to="/admin" />
               <Row icon={CalendarDays} tone="blue" title="סידור עבודה" to="/admin/shifts" />
-              <Row icon={UsersRound} tone="blue" title="ניהול צוות" to="/admin/users" />
-              <Row icon={ScrollText} tone="blue" title="יומן ביקורת" text="פעולות מנהל אחרונות" to="/admin/security-audit" />
+              <Row icon={UsersRound} tone="purple" title="ניהול צוות" to="/admin/users" />
+              <Row icon={ScrollText} tone="soft" title="יומן ביקורת" text="פעולות מנהל אחרונות" to="/admin/security-audit" />
             </>
           ) : (
             <>
@@ -118,10 +139,10 @@ export default function Profile() {
       <section>
         <SectionTitle>הגדרות</SectionTitle>
         <div className="wf-card wf-list">
-          <Row icon={Repeat2} tone={isManager ? "soft" : "purple"} title={`מעבר לתצוגת ${actions.otherRole}`} text={isManager ? "הנתונים נשמרים בין התפקידים" : "הנתונים נשמרים במעבר בין התפקידים"} onClick={actions.switchRole} />
+          <Row icon={Repeat2} tone="purple" title={`מעבר לתצוגת ${actions.otherRole}`} text="הנתונים נשמרים במעבר בין התפקידים" onClick={actions.switchRole} />
           {install.available && <Row icon={Download} title="הוספה למסך הבית" onClick={install.install} />}
-          <Row icon={RotateCcw} title="איפוס נתוני הדמו" danger={!isManager} className="is-danger" onClick={() => setConfirm(true)} />
-          <Row icon={LogOut} title="יציאה" danger={isManager} onClick={actions.logout} />
+          <Row icon={RotateCcw} title="איפוס נתוני הדמו" danger className="is-danger" onClick={() => setConfirm(true)} />
+          <Row icon={LogOut} title="יציאה" onClick={actions.logout} />
         </div>
       </section>
       </div>
